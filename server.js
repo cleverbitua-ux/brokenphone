@@ -1,9 +1,13 @@
-// Зіпсований телефон — сервер без залежностей. Запуск: node server.js
-const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
+// Зіпсований телефон / Broken Phone — сервер без залежностей. Запуск: node server.js
+// Змінна середовища ALLOW_MULTI_DEVICE=1 вимикає обмеження "один пристрій — один гравець" (для тестування).
+const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto'), os = require('os');
 const PORT = process.env.PORT || 3000;
+const ALLOW_MULTI = process.env.ALLOW_MULTI_DEVICE === '1';
 const rooms = {};
 
-const WORDS = ['кіт у капелюсі','літаючий слон','піца','замок на скелі','робот-кухар','динозавр на скейті','космонавт','борщ','велосипед','пінгвін','вулкан','корабель-привид','мамонт','бабуся з гітарою','єдиноріг','чайник','паровоз','снігова людина','пірат','бібліотека','сова-професор','тролейбус','водоспад','жираф у светрі','лицар і дракон','морозиво','маяк','ведмідь на пасіці','супермаркет','літак','хата на курячих ніжках','акула','сонячні окуляри','мапа скарбів','вампір на пляжі','гусак-хуліган','новорічна ялинка','лабіринт','інопланетянин','трактор'];
+// Кількість слів у списку WORDS на клієнті (index.html). Сервер зберігає лише індекс слова,
+// а клієнт показує його мовою інтерфейсу. Тримай число синхронізованим зі списками в index.html.
+const WORD_COUNT = 46;
 
 const rid = () => crypto.randomBytes(8).toString('hex');
 const clamp = (v, a, b, d) => { v = parseInt(v); return isNaN(v) ? d : Math.max(a, Math.min(b, v)); };
@@ -17,7 +21,25 @@ const isDraw = r => r % 2 === 1;
 const chainOf = (room, pi, r) => { const N = room.players.length; return (((pi - (r - 1)) % N) + N) % N; };
 const secs = room => isDraw(room.round) ? room.drawSeconds : room.writeSeconds;
 
-function view(room, pid) {
+// ---- ідентифікатор пристрою (cookie) ----
+function parseCookies(req) {
+  const o = {};
+  (req.headers.cookie || '').split(';').forEach(p => {
+    const i = p.indexOf('=');
+    if (i > 0) { try { o[p.slice(0, i).trim()] = decodeURIComponent(p.slice(i + 1).trim()); } catch (e) { } }
+  });
+  return o;
+}
+function deviceCookie(req, res) {
+  let id = parseCookies(req).bpdev;
+  if (!/^[a-f0-9]{16,64}$/.test(id || '')) {
+    id = crypto.randomBytes(16).toString('hex');
+    res.setHeader('Set-Cookie', 'bpdev=' + id + '; Path=/; Max-Age=31536000; SameSite=Lax; HttpOnly');
+  }
+  return id;
+}
+
+function view(room, pid, withChains) {
   const pi = room.players.findIndex(p => p.id === pid);
   const v = {
     now: Date.now(), code: room.code, phase: room.phase, host: pi === 0,
@@ -29,14 +51,21 @@ function view(room, pid) {
     const ch = room.chains[chainOf(room, pi, room.round)];
     v.type = isDraw(room.round) ? 'draw' : 'write';
     v.prompt = room.round === 1 ? ch.word : ch.entries[room.round - 2].content;
-    v.promptType = room.round === 1 ? 'text' : ch.entries[room.round - 2].type;
+    v.promptType = room.round === 1 ? 'word' : ch.entries[room.round - 2].type; // word | draw | write
     v.submitted = pid in room.sub;
   }
-  if (room.phase === 'reveal') v.chains = room.chains;
+  if (room.phase === 'reveal') {
+    v.rv = room.rv;                       // який ланцюжок і який крок зараз показує ведучий
+    if (withChains) v.chains = room.chains; // великі дані (малюнки) шлемо лише один раз
+  }
   return v;
 }
 function broadcast(room) {
-  for (const c of room.clients) c.res.write('data: ' + JSON.stringify(view(room, c.pid)) + '\n\n');
+  for (const c of room.clients) {
+    const wc = room.phase === 'reveal' && !c.sentChains;
+    if (wc) c.sentChains = true;
+    c.res.write('data: ' + JSON.stringify(view(room, c.pid, wc)) + '\n\n');
+  }
 }
 function startRound(room) {
   room.sub = {};
@@ -54,7 +83,7 @@ function endRound(room, r) {
     const c = room.sub[p.id];
     room.chains[chainOf(room, pi, r)].entries.push({ by: p.name, type, content: c === undefined ? null : c });
   });
-  if (r >= room.rounds) { room.phase = 'reveal'; broadcast(room); }
+  if (r >= room.rounds) { room.phase = 'reveal'; room.rv = { c: 0, s: 0 }; broadcast(room); }
   else { room.round++; startRound(room); }
 }
 
@@ -66,30 +95,35 @@ function body(req) {
 }
 const send = (res, code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(obj)); };
 
+// Помилки віддаються кодами — клієнт перекладає їх обраною мовою.
 const handlers = {
-  create(b) {
-    const code = newCode(), pid = rid();
-    rooms[code] = { code, phase: 'lobby', players: [{ id: pid, name: String(b.name || 'Гравець').trim().slice(0, 20) || 'Гравець' }],
-      rounds: 5, drawSeconds: 60, writeSeconds: 30, round: 0, chains: [], sub: {}, clients: new Set(), last: Date.now() };
-    return { code, pid };
+  create(b, room, pid, ids) {
+    const code = newCode(), id = rid();
+    rooms[code] = {
+      code, phase: 'lobby', players: [{ id, name: String(b.name || '').trim().slice(0, 20) || 'Player' }],
+      rounds: 5, drawSeconds: 60, writeSeconds: 30, round: 0, chains: [], sub: {}, clients: new Set(), last: Date.now(),
+      devices: new Set(ids), rv: { c: 0, s: 0 },
+    };
+    return { code, pid: id };
   },
-  join(b) {
-    const room = rooms[String(b.code || '').toUpperCase()];
-    if (!room) throw [404, 'Кімнату не знайдено'];
-    if (room.phase !== 'lobby') throw [400, 'Гра вже почалася'];
-    let name = String(b.name || 'Гравець').trim().slice(0, 20) || 'Гравець', n = name, i = 2;
-    while (room.players.some(p => p.name === n)) n = name + ' ' + i++;
-    const pid = rid(); room.players.push({ id: pid, name: n }); broadcast(room);
-    return { code: room.code, pid };
+  join(b, room, pid, ids) {
+    const r = rooms[String(b.code || '').toUpperCase()];
+    if (!r) throw [404, 'room_not_found'];
+    if (r.phase !== 'lobby') throw [400, 'game_started'];
+    if (!ALLOW_MULTI && ids.some(i => r.devices.has(i))) throw [409, 'device_joined'];
+    let name = String(b.name || '').trim().slice(0, 20) || 'Player', n = name, i = 2;
+    while (r.players.some(p => p.name === n)) n = name + ' ' + i++;
+    const id = rid(); r.players.push({ id, name: n }); ids.forEach(d => r.devices.add(d)); r.last = Date.now(); broadcast(r);
+    return { code: r.code, pid: id };
   },
   start(b, room, pid) {
-    if (room.players[0].id !== pid) throw [403, 'Лише ведучий']; 
-    if (room.phase !== 'lobby') throw [400, 'Вже йде гра'];
-    const N = room.players.length; if (N < 2) throw [400, 'Потрібно щонайменше 2 гравці'];
+    if (room.players[0].id !== pid) throw [403, 'host_only'];
+    if (room.phase !== 'lobby') throw [400, 'in_game'];
+    const N = room.players.length; if (N < 2) throw [400, 'need_two'];
     room.rounds = clamp(b.rounds, 1, N, Math.min(N, 5));
     room.drawSeconds = clamp(b.drawSeconds, 10, 600, 60);
     room.writeSeconds = clamp(b.writeSeconds, 10, 600, 30);
-    const words = shuffle(WORDS);
+    const words = shuffle(Array.from({ length: WORD_COUNT }, (_, i) => i));
     room.chains = room.players.map((p, i) => ({ owner: p.name, word: words[i % words.length], entries: [] }));
     room.phase = 'play'; room.round = 1; startRound(room); return {};
   },
@@ -97,15 +131,38 @@ const handlers = {
     if (room.phase !== 'play' || b.round !== room.round || pid in room.sub) return {};
     let c = String(b.content || '');
     if (isDraw(room.round)) { if (!c.startsWith('data:image/jpeg;base64,') || c.length > 1.5e6) c = null; }
-    else c = c.trim().slice(0, 200) || '(нічого не написано)';
+    else c = c.trim().slice(0, 200); // порожній опис клієнт покаже як "(нічого не написано)"
     room.sub[pid] = c;
     if (room.players.every(p => p.id in room.sub)) endRound(room, room.round); else broadcast(room);
     return {};
   },
-  reset(b, room, pid) {
-    if (room.players[0].id !== pid) throw [403, 'Лише ведучий'];
-    room.phase = 'lobby'; room.round = 0; room.chains = []; clearTimeout(room.timer); broadcast(room); return {};
+  // Ведучий керує послідовним показом результатів: dir=+1/-1 (крок вперед/назад) або to=<номер ланцюжка>.
+  // Кроки ланцюжка: 0 — лише початкове слово; 1..E — відкриті записи; E+1 — порівняння "початок / кінець".
+  rv(b, room, pid) {
+    if (room.players[0].id !== pid) throw [403, 'host_only'];
+    if (room.phase !== 'reveal') return {};
+    const n = room.chains.length; let { c, s } = room.rv;
+    if (b.to !== undefined && b.to !== null) { c = clamp(b.to, 0, n - 1, c); s = 0; }
+    else {
+      const E = room.chains[c].entries.length;
+      if (+b.dir > 0) { if (s < E + 1) s++; else if (c < n - 1) { c++; s = 0; } }
+      else { if (s > 0) s--; else if (c > 0) { c--; s = room.chains[c].entries.length + 1; } }
+    }
+    room.rv = { c, s }; broadcast(room); return {};
   },
+  reset(b, room, pid) {
+    if (room.players[0].id !== pid) throw [403, 'host_only'];
+    room.phase = 'lobby'; room.round = 0; room.chains = []; room.rv = { c: 0, s: 0 }; room.sub = {};
+    clearTimeout(room.timer);
+    for (const c of room.clients) c.sentChains = false;
+    broadcast(room); return {};
+  },
+};
+
+const STATIC = {
+  '/': ['index.html', 'text/html; charset=utf-8'],
+  '/index.html': ['index.html', 'text/html; charset=utf-8'],
+  '/qrcode.js': ['qrcode.js', 'application/javascript; charset=utf-8'],
 };
 
 http.createServer(async (req, res) => {
@@ -113,34 +170,42 @@ http.createServer(async (req, res) => {
   try {
     if (req.method === 'GET' && u.pathname === '/api/events') {
       const room = rooms[(u.searchParams.get('code') || '').toUpperCase()], pid = u.searchParams.get('pid');
-      if (!room || !room.players.some(p => p.id === pid)) return send(res, 404, { error: 'no room' });
+      if (!room || !room.players.some(p => p.id === pid)) return send(res, 404, { error: 'room_not_found' });
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
-      const c = { pid, res }; room.clients.add(c);
-      res.write('data: ' + JSON.stringify(view(room, pid)) + '\n\n');
+      const c = { pid, res, sentChains: room.phase === 'reveal' }; room.clients.add(c);
+      res.write('data: ' + JSON.stringify(view(room, pid, room.phase === 'reveal')) + '\n\n');
       const hb = setInterval(() => res.write(': hb\n\n'), 15000);
       req.on('close', () => { clearInterval(hb); room.clients.delete(c); });
       return;
     }
     if (req.method === 'POST' && u.pathname.startsWith('/api/')) {
-      const name = u.pathname.slice(5), b = await body(req), h = handlers[name];
-      if (!h) return send(res, 404, { error: 'unknown' });
+      const name = u.pathname.slice(5), b = await body(req), h = Object.prototype.hasOwnProperty.call(handlers, name) ? handlers[name] : null;
+      if (!h) return send(res, 404, { error: 'bad_request' });
+      const ids = [deviceCookie(req, res), String(b.deviceId || '').slice(0, 64)].filter(Boolean);
       let room, pid = b.pid;
       if (name !== 'create' && name !== 'join') {
         room = rooms[String(b.code || '').toUpperCase()];
-        if (!room || !room.players.some(p => p.id === pid)) return send(res, 404, { error: 'Кімнату не знайдено' });
+        if (!room || !room.players.some(p => p.id === pid)) return send(res, 404, { error: 'room_not_found' });
         room.last = Date.now();
       }
-      return send(res, 200, h(b, room, pid));
+      return send(res, 200, h(b, room, pid, ids));
     }
-    if (u.pathname === '/' || u.pathname === '/index.html') {
-      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-      return res.end(fs.readFileSync(path.join(__dirname, 'index.html')));
+    if (req.method === 'GET' && STATIC[u.pathname]) {
+      const [file, type] = STATIC[u.pathname];
+      const headers = { 'Content-Type': type };
+      if (file === 'index.html') deviceCookie(req, res); // видаємо cookie-ідентифікатор пристрою
+      res.writeHead(200, headers);
+      return res.end(fs.readFileSync(path.join(__dirname, file)));
     }
     res.writeHead(404); res.end('Not found');
   } catch (e) {
-    if (Array.isArray(e)) send(res, e[0], { error: e[1] }); else send(res, 400, { error: 'Некоректний запит' });
+    if (Array.isArray(e)) send(res, e[0], { error: e[1] }); else send(res, 400, { error: 'bad_request' });
   }
-}).listen(PORT, () => console.log('Гра запущена: http://localhost:' + PORT));
+}).listen(PORT, () => {
+  console.log('Гра запущена: http://localhost:' + PORT);
+  for (const list of Object.values(os.networkInterfaces()))
+    for (const i of list || []) if (i.family === 'IPv4' && !i.internal) console.log('  у локальній мережі (для телефонів і QR): http://' + i.address + ':' + PORT);
+});
 
 // прибирання старих кімнат
 setInterval(() => { for (const c in rooms) if (Date.now() - rooms[c].last > 6 * 3600e3) delete rooms[c]; }, 600e3);

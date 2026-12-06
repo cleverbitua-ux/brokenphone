@@ -6,114 +6,336 @@
 <title>Зіпсований телефон</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;font-family:system-ui,sans-serif;background:#f4f1ea;color:#222}
-#app{max-width:720px;margin:0 auto;padding:14px}
-h1{margin:8px 0 14px;font-size:26px}
-.card{background:#fff;border-radius:14px;padding:14px;margin-bottom:12px;box-shadow:0 1px 4px #0002}
-input,textarea{width:100%;padding:12px;font-size:16px;border:2px solid #ddd;border-radius:10px;margin:4px 0 8px;font-family:inherit}
-button{padding:12px 16px;font-size:16px;border:0;border-radius:10px;background:#3b6cf5;color:#fff;cursor:pointer;font-weight:600}
-button.sec{background:#e5e5e5;color:#222}
-button:disabled{opacity:.5}
+html{background:#0b3d2e}
+body{margin:0;min-height:100vh;font-family:"Trebuchet MS",system-ui,sans-serif;color:#2b2118;
+  background:radial-gradient(circle at 20% 0,#1f7a55 0,transparent 45%),radial-gradient(circle at 90% 100%,#8e1b1b 0,transparent 40%),linear-gradient(#0b3d2e,#124f3a 55%,#0b3d2e);background-attachment:fixed}
+#snow{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
+#app{position:relative;z-index:1;max-width:720px;margin:0 auto;padding:62px 14px 40px}
+
+/* гірлянда */
+.lights{position:fixed;top:0;left:0;right:0;height:30px;display:flex;justify-content:space-around;pointer-events:none;z-index:6;
+  background:linear-gradient(#0000,#0000);}
+.lights::before{content:"";position:absolute;left:-2%;right:-2%;top:-14px;height:26px;border-bottom:2px solid #1a1a1a;border-radius:0 0 50% 50%/0 0 100% 100%}
+.lights i{display:block;width:11px;height:16px;margin-top:7px;border-radius:50% 50% 50% 50%/40% 40% 60% 60%;animation:blink 1.8s infinite;box-shadow:0 0 10px 2px currentColor;background:currentColor}
+.lights i:nth-child(4n+1){color:#ff3d3d;animation-delay:0s}
+.lights i:nth-child(4n+2){color:#ffd54f;animation-delay:.45s}
+.lights i:nth-child(4n+3){color:#4cd964;animation-delay:.9s}
+.lights i:nth-child(4n){color:#4da3ff;animation-delay:1.35s}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.35}}
+
+/* верхня панель: мова + музика */
+#bar{position:fixed;top:34px;right:10px;z-index:10;display:flex;gap:6px;align-items:center}
+#bar button{padding:6px 11px;font-size:14px;border-radius:999px;background:#fffdf6e6;color:#a31515;border:2px solid #d9b95a;box-shadow:0 2px 6px #0004;font-weight:700}
+#bar button.on{background:#c62828;color:#fff;border-color:#ffd54f}
+#bar .langs{display:flex;gap:4px}
+#mus{font-size:17px !important;padding:4px 11px !important}
+
+h1{margin:8px 0 14px;font-size:28px;color:#fff;text-shadow:0 2px 6px #0007,0 0 18px #ffd54f66;text-align:center;letter-spacing:.5px}
+.card{position:relative;background:#fffdf6;border-radius:16px;padding:16px 14px 14px;margin-bottom:14px;box-shadow:0 3px 10px #0005;border:2px solid #ecdcae;overflow:hidden}
+.card::before{content:"";position:absolute;left:0;right:0;top:0;height:6px;background:repeating-linear-gradient(135deg,#c62828 0 10px,#fff 10px 20px)}
+.card.how::before{background:repeating-linear-gradient(135deg,#2e7d32 0 10px,#fff 10px 20px)}
+input,textarea{width:100%;padding:12px;font-size:16px;border:2px solid #d9c98f;border-radius:10px;margin:4px 0 8px;font-family:inherit;background:#fff}
+input:focus,textarea:focus{outline:none;border-color:#c62828}
+button{padding:12px 16px;font-size:16px;border:0;border-radius:10px;background:#c62828;color:#fff;cursor:pointer;font-weight:700;box-shadow:0 2px 0 #7f1717;font-family:inherit}
+button:active{transform:translateY(1px);box-shadow:none}
+button.sec{background:#efe6cf;color:#3a2a10;box-shadow:0 2px 0 #c9b985}
+button.grn{background:#2e7d32;box-shadow:0 2px 0 #1b4d1f}
+button:disabled{opacity:.45;cursor:default}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .row>*{flex:1}
-.pl{display:inline-block;background:#eef;padding:6px 10px;border-radius:20px;margin:3px}
-.pl.done{background:#cfc}
-.code{font-size:34px;letter-spacing:6px;font-weight:800;text-align:center}
-.top{display:flex;justify-content:space-between;align-items:center;font-weight:700}
-#timer{font-size:28px;color:#d33}
-canvas{width:100%;background:#fff;border:2px solid #333;border-radius:10px;touch-action:none;display:block}
+.pl{display:inline-block;background:#ffe9e9;border:1px solid #e9b4b4;padding:6px 10px;border-radius:20px;margin:3px}
+.pl.done{background:#dcf3dc;border-color:#8cc98c}
+.code{font-size:40px;letter-spacing:8px;font-weight:900;text-align:center;color:#c62828;text-shadow:0 1px 0 #fff}
+.top{display:flex;justify-content:space-between;align-items:center;font-weight:700;color:#fff;text-shadow:0 1px 3px #0007}
+#timer{font-size:30px;color:#ffd54f}
+canvas#cv{width:100%;background:#fff;border:3px solid #fff;border-radius:12px;touch-action:none;display:block;box-shadow:0 3px 10px #0006}
 .tools{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0;align-items:center}
 .sw{width:32px;height:32px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1px #888;padding:0}
-.sw.on{box-shadow:0 0 0 3px #3b6cf5}
+.sw.on{box-shadow:0 0 0 3px #ffd54f}
 .tools button{padding:8px 12px}
-.task{font-size:22px;font-weight:700;text-align:center;padding:10px}
-img.pic{width:100%;border:2px solid #333;border-radius:10px;background:#fff}
-.entry{margin:10px 0}.entry small{color:#666;display:block;margin-bottom:4px}
-.txt{font-size:20px;background:#fff8d6;padding:10px;border-radius:10px}
-.lbl{font-size:13px;color:#555}
-.err{color:#c00;min-height:20px}
+.task{font-size:22px;font-weight:700;text-align:center;padding:10px;color:#fff;text-shadow:0 2px 4px #0007}
+.task u{text-decoration:none;color:#ffd54f;border-bottom:3px dotted #ffd54f}
+img.pic{width:100%;border:3px solid #fff;border-radius:12px;background:#fff;box-shadow:0 2px 8px #0004;display:block}
+.entry{margin:12px 0}.entry small{color:#6a5a40;display:block;margin-bottom:4px;font-weight:700}
+.txt{font-size:20px;background:#fff6cf;border:1px solid #e6d27a;padding:10px;border-radius:10px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.txt.big{font-size:22px;font-weight:700}
+button.say{padding:5px 10px;font-size:16px;background:#2e7d32;box-shadow:0 2px 0 #1b4d1f;flex:none}
+.lbl{font-size:13px;color:#6a5a40}
+.err{color:#b71c1c;background:#fff1f1;padding:8px 10px;border-radius:10px;margin:6px 0;font-weight:700}
+.err:empty{display:none}
+
+/* ялинка і інструкція */
+.hero{text-align:center}
+.tree{width:92px;height:108px;filter:drop-shadow(0 3px 5px #0006)}
+.tree circle{animation:tw 1.6s infinite}
+.tree circle:nth-of-type(2n){animation-delay:.5s}.tree circle:nth-of-type(3n){animation-delay:1s}
+@keyframes tw{0%,100%{opacity:1}50%{opacity:.4}}
+.how h2{margin:2px 0 8px;font-size:18px;color:#2e7d32}
+.how ol{margin:0;padding-left:22px}.how li{margin:5px 0;line-height:1.35}
+.invite{text-align:center;font-size:18px}
+.invite b{display:inline-block;background:#c62828;color:#fff;letter-spacing:4px;padding:2px 12px;border-radius:8px;margin-left:6px}
+a.lnk{color:#2e7d32;font-size:14px;cursor:pointer;text-decoration:underline}
+
+/* QR */
+.qr{width:200px;max-width:70%;margin:8px auto;background:#fff;padding:10px;border-radius:12px;border:3px dashed #2e7d32}
+.qr svg{display:block;width:100%;height:auto}
+
+/* результати */
+.nav{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-bottom:10px}
+button.chip{padding:6px 12px;background:#fffdf6e6;color:#a31515;box-shadow:none;border:2px solid #d9b95a}
+button.chip.on{background:#c62828;color:#fff}
+.who{font-size:15px;line-height:1.9;background:#f4ecd2;padding:8px 10px;border-radius:10px;margin:8px 0}
+.who span{white-space:nowrap}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
+.cbox{background:#fff8e6;border:2px solid #d9b95a;border-radius:12px;padding:8px}
+.cbox .lbl{font-weight:700;margin-bottom:6px}
+@media(max-width:520px){.cmp{grid-template-columns:1fr}}
+.cmpt{font-weight:800;font-size:18px;text-align:center;color:#c62828;margin:12px 0 4px}
+.fin{text-align:center;font-size:20px;font-weight:800;color:#2e7d32;margin:10px 0}
+label.chk{display:flex;gap:8px;align-items:center;font-size:14px;color:#3a2a10;margin-top:8px}
+label.chk input{width:auto;margin:0}
+@media(prefers-reduced-motion:reduce){.lights i,.tree circle{animation:none}}
 </style>
 </head>
 <body>
+<canvas id="snow"></canvas>
+<div class="lights" id="lights"></div>
+<div id="bar"><div class="langs"><button data-l="uk">УКР</button><button data-l="en">ENG</button></div><button id="mus">🎵</button></div>
 <div id="app"></div>
+<script src="/qrcode.js"></script>
 <script>
+/* ====================== Переклади ====================== */
+// Слова зберігаються на сервері як індекси; порядок у списках має збігатися.
+const WORDS = {
+  uk: ['кіт у капелюсі','літаючий слон','піца','замок на скелі','робот-кухар','динозавр на скейті','космонавт','борщ','велосипед','пінгвін','вулкан','корабель-привид','мамонт','бабуся з гітарою','єдиноріг','чайник','паровоз','снігова людина','пірат','бібліотека','сова-професор','тролейбус','водоспад','жираф у светрі','лицар і дракон','морозиво','маяк','ведмідь на пасіці','супермаркет','літак','хата на курячих ніжках','акула','сонячні окуляри','мапа скарбів','вампір на пляжі','гусак-хуліган','новорічна ялинка','лабіринт','інопланетянин','трактор',
+    'Санта на мотоциклі','пряниковий будиночок','олень Рудольф','різдвяний подарунок','ялинкова іграшка','колядники'],
+  en: ['a cat in a hat','a flying elephant','pizza','a castle on a cliff','a robot chef','a dinosaur on a skateboard','an astronaut','borscht','a bicycle','a penguin','a volcano','a ghost ship','a mammoth','a granny with a guitar','a unicorn','a teapot','a steam train','a snowman','a pirate','a library','a professor owl','a trolleybus','a waterfall','a giraffe in a sweater','a knight and a dragon','ice cream','a lighthouse','a bear at an apiary','a supermarket','an airplane','a hut on chicken legs','a shark','sunglasses','a treasure map','a vampire on the beach','a hooligan goose','a Christmas tree','a maze','an alien','a tractor',
+    'Santa on a motorbike','a gingerbread house','Rudolph the reindeer','a Christmas present','a Christmas ornament','carol singers']
+};
+const T = {
+  uk: {
+    title: 'Зіпсований телефон',
+    howTitle: 'Як грати',
+    how1: 'Створи гру або приєднайся за кодом чи QR-кодом. Один пристрій — один гравець.',
+    how2: 'Усі отримують слово і малюють його.',
+    how3: 'Далі кожен отримує чужий малюнок і описує його словами, наступний малює за цим описом — і так по колу.',
+    how4: 'У кінці побачимо, у що перетворилося початкове слово. Буде смішно! 🎅',
+    yourNick: 'Твій нік', nickPh: 'Нікнейм', createGame: 'Створити нову гру',
+    joinByCode: 'Або приєднайся за кодом', codePh: 'КОД', join: 'Приєднатися', enterNick: 'Введи нікнейм',
+    invited: 'Тебе запросили до кімнати', otherRoom: 'Інша кімната? Створити гру або ввести інший код',
+    lobby: 'Лобі', roomCode: 'Код кімнати', scanQr: 'Скануй QR-код, щоб приєднатися', copyLink: 'Скопіювати посилання', copied: 'Скопійовано!',
+    players: 'Гравці', waitHost: 'Чекаємо, поки ведучий почне гру…',
+    roundsLbl: 'Кількість раундів (1–{N}; краще непарне, щоб закінчити малюнком)', drawSec: 'Секунд на малювання', writeSec: 'Секунд на опис', start: 'Почати гру',
+    round: 'Раунд {r}/{n}', drawTask: 'Намалюй:', describeTask: 'Опиши словами, що зображено:', empty: '(порожньо)',
+    noDrawPrev: '(попередній гравець не встиг намалювати)', descPh: 'Опиши картинку…', done: 'Готово', waitOthers: '✅ Готово! Чекаємо на інших…',
+    thin: 'Тонко', mid: 'Середньо', thick: 'Товсто',
+    results: 'Результати', chainN: 'Ланцюжок {n} з {total}', participants: 'Хто грав', startWord: 'Початкове слово',
+    drewBy: '{n} намалював(ла)', wroteBy: '{n} описав(ла)', noTime: '(не встиг(ла))', nothing: '(нічого не написано)',
+    compareTitle: 'Наскільки зіпсувався телефон? 📞💥', compStart: 'Початок', compEnd: 'Кінець',
+    next: 'Далі ▶', prev: '◀ Назад', hostControls: 'Показом результатів керує ведучий', showAll: 'Показати весь ланцюжок', stepByStep: 'Показувати по кроках',
+    readAloud: 'Прочитати вголос', autoRead: 'Автоматично читати описи вголос (на цьому пристрої)', noTTS: 'Цей браузер не підтримує озвучення тексту',
+    finish: 'Це все! Веселого Різдва! 🎄', newGame: 'Нова гра в цій кімнаті',
+    e_room_not_found: 'Кімнату не знайдено', e_game_started: 'Гра вже почалася', e_host_only: 'Лише ведучий', e_need_two: 'Потрібно щонайменше 2 гравці',
+    e_in_game: 'Вже йде гра', e_device_joined: 'З цього пристрою вже приєдналися до цієї гри', e_bad_request: 'Некоректний запит', e_net: 'Немає зв’язку із сервером', e_generic: 'Помилка',
+    musicOn: 'Увімкнути різдвяну музику', musicOff: 'Вимкнути музику'
+  },
+  en: {
+    title: 'Broken Phone',
+    howTitle: 'How to play',
+    how1: 'Create a game or join with a code or QR code. One device = one player.',
+    how2: 'Everybody gets a word and draws it.',
+    how3: 'Then you get someone else’s drawing and describe it in words; the next player draws from that description — and so on.',
+    how4: 'At the end we reveal how the original word got twisted. Get ready to laugh! 🎅',
+    yourNick: 'Your nickname', nickPh: 'Nickname', createGame: 'Create a new game',
+    joinByCode: 'Or join with a code', codePh: 'CODE', join: 'Join', enterNick: 'Enter a nickname',
+    invited: 'You are invited to room', otherRoom: 'Another room? Create a game or enter a different code',
+    lobby: 'Lobby', roomCode: 'Room code', scanQr: 'Scan the QR code to join', copyLink: 'Copy link', copied: 'Copied!',
+    players: 'Players', waitHost: 'Waiting for the host to start the game…',
+    roundsLbl: 'Number of rounds (1–{N}; odd is best so the chain ends with a drawing)', drawSec: 'Seconds to draw', writeSec: 'Seconds to describe', start: 'Start game',
+    round: 'Round {r}/{n}', drawTask: 'Draw:', describeTask: 'Describe in words what is shown:', empty: '(empty)',
+    noDrawPrev: '(the previous player ran out of time)', descPh: 'Describe the picture…', done: 'Done', waitOthers: '✅ Done! Waiting for the others…',
+    thin: 'Thin', mid: 'Medium', thick: 'Thick',
+    results: 'Results', chainN: 'Chain {n} of {total}', participants: 'Who played', startWord: 'Original word',
+    drewBy: '{n} drew', wroteBy: '{n} described', noTime: '(ran out of time)', nothing: '(nothing written)',
+    compareTitle: 'How broken did the phone get? 📞💥', compStart: 'Start', compEnd: 'End',
+    next: 'Next ▶', prev: '◀ Back', hostControls: 'The host controls the reveal', showAll: 'Show the whole chain', stepByStep: 'Show step by step',
+    readAloud: 'Read aloud', autoRead: 'Read descriptions aloud automatically (on this device)', noTTS: 'This browser does not support text-to-speech',
+    finish: 'That’s all! Merry Christmas! 🎄', newGame: 'New game in this room',
+    e_room_not_found: 'Room not found', e_game_started: 'The game has already started', e_host_only: 'Host only', e_need_two: 'At least 2 players are needed',
+    e_in_game: 'A game is already running', e_device_joined: 'This device has already joined this game', e_bad_request: 'Invalid request', e_net: 'Cannot reach the server', e_generic: 'Error',
+    musicOn: 'Turn Christmas music on', musicOff: 'Turn music off'
+  }
+};
+let lang = localStorage.getItem('lang') || ((navigator.language || '').toLowerCase().startsWith('en') ? 'en' : 'uk');
+if (!T[lang]) lang = 'uk';
+const t = (k, v) => { let s = T[lang][k] ?? T.uk[k] ?? k; if (v) for (const x in v) s = s.split('{' + x + '}').join(v[x]); return s; };
+const wordOf = i => (WORDS[lang][i] ?? WORDS.uk[i] ?? '');
+
+/* ====================== Стан і утиліти ====================== */
 const app = document.getElementById('app');
-let S = null, me = JSON.parse(localStorage.getItem('bp') || 'null'), es = null, offset = 0, viewKey = '', sending = false, cv = null;
+let S = null, me = JSON.parse(localStorage.getItem('bp') || 'null'), es = null, offset = 0, viewKey = '', sending = false, cv = null, chains = null;
+let viewAll = false, sayList = [], autoRead = localStorage.getItem('autoread') === '1', rdTouched = false;
+const urlCode = (new URLSearchParams(location.search).get('c') || '').trim().toUpperCase().slice(0, 4);
+let invite = urlCode.length === 4 ? urlCode : '';
+const draft = { nm: localStorage.getItem('nick') || '', cd: '' };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const val = id => { const e = document.getElementById(id); return e ? e.value : null; };
+// Ідентифікатор пристрою — сервер додатково ставить cookie; разом вони не дають приєднатися двічі з одного пристрою.
+const dev = localStorage.getItem('bpdev') || (() => {
+  const d = (typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36)).replace(/-/g, '');
+  localStorage.setItem('bpdev', d); return d;
+})();
+const errText = e => { const m = e && e.message; return T[lang]['e_' + m] || (m === 'Failed to fetch' || e instanceof TypeError ? t('e_net') : t('e_generic')); };
+
 async function api(p, b) {
-  const r = await fetch('/api/' + p, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({}, me, b)) });
+  const r = await fetch('/api/' + p, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({}, me, b, { deviceId: dev })) });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.error || 'Помилка');
+  if (!r.ok) throw new Error(j.error || 'generic');
   return j;
 }
 function connect() {
   if (es) es.close();
   es = new EventSource('/api/events?code=' + me.code + '&pid=' + me.pid);
-  es.onmessage = e => { S = JSON.parse(e.data); offset = S.now - Date.now(); render(); };
+  es.onmessage = e => {
+    const d = JSON.parse(e.data);
+    if (d.phase === 'reveal') { if (d.chains) chains = d.chains; d.chains = chains; } else chains = null;
+    S = d; offset = S.now - Date.now(); render();
+  };
   es.onerror = () => { if (es.readyState === 2) { me = null; localStorage.removeItem('bp'); S = null; viewKey = ''; render(); } };
 }
+
+/* ====================== Мова ====================== */
+function applyStatic() {
+  document.documentElement.lang = lang; document.title = t('title');
+  document.querySelectorAll('#bar [data-l]').forEach(b => b.classList.toggle('on', b.dataset.l === lang));
+  const m = document.getElementById('mus'); m.textContent = musicOn ? '🎵' : '🔇'; m.title = musicOn ? t('musicOff') : t('musicOn');
+}
+function setLang(l) {
+  if (l === lang) return;
+  // зберігаємо незавершений малюнок і текст, щоб перемикання мови їх не стирало
+  let keepImg = null, keepTx = null;
+  if (S && S.phase === 'play' && !S.submitted) {
+    if (S.type === 'draw' && cv && document.getElementById('cv')) keepImg = cv.toDataURL();
+    const tx = document.getElementById('tx'); if (tx) keepTx = tx.value;
+  }
+  lang = l; localStorage.setItem('lang', l); applyStatic(); viewKey = ''; render();
+  if (keepImg && cv) { const im = new Image(); im.onload = () => cv.getContext('2d').drawImage(im, 0, 0); im.src = keepImg; }
+  if (keepTx !== null) { const tx = document.getElementById('tx'); if (tx) tx.value = keepTx; }
+}
+document.querySelector('#bar .langs').onclick = e => { const b = e.target.closest('[data-l]'); if (b) setLang(b.dataset.l); };
+
+/* ====================== Озвучення ====================== */
+function speak(text) {
+  if (!('speechSynthesis' in window)) { alert(t('noTTS')); return; }
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = /[а-яіїєґ]/i.test(text) ? 'uk-UA' : 'en-US';
+  const v = speechSynthesis.getVoices().find(v => v.lang.toLowerCase().replace('_', '-').startsWith(u.lang.slice(0, 2).toLowerCase()));
+  if (v) u.voice = v;
+  u.rate = .95; speechSynthesis.speak(u);
+}
+function sayBtn(text) { sayList.push(text); return `<button class="say" data-a="say" data-i="${sayList.length - 1}" title="${esc(t('readAloud'))}" aria-label="${esc(t('readAloud'))}">🔊</button>`; }
+
+/* ====================== Екрани ====================== */
+const TREE = `<svg viewBox="0 0 120 140" class="tree" aria-hidden="true"><polygon points="60,4 66,18 82,20 70,30 74,46 60,38 46,46 50,30 38,20 54,18" fill="#ffd54f"/>
+<polygon points="60,24 92,70 28,70" fill="#2e7d32"/><polygon points="60,48 100,100 20,100" fill="#388e3c"/><polygon points="60,74 108,128 12,128" fill="#43a047"/><rect x="53" y="128" width="14" height="10" fill="#6d4c41"/>
+<circle cx="52" cy="62" r="4" fill="#e53935"/><circle cx="70" cy="88" r="4.5" fill="#ffd54f"/><circle cx="44" cy="100" r="4" fill="#4da3ff"/><circle cx="78" cy="114" r="4.5" fill="#e53935"/><circle cx="50" cy="118" r="4" fill="#ffd54f"/><circle cx="66" cy="58" r="3.5" fill="#4da3ff"/></svg>`;
+
 function render() {
   if (!S) return home();
-  const key = S.phase + ':' + S.round + ':' + S.players.length;
   if (S.phase === 'play') {
+    const key = 'play:' + S.round + ':' + S.players.length;
     if (key !== viewKey || (S.submitted && !document.getElementById('wait'))) { viewKey = key; play(); }
     else updatePlayers();
-  } else if (key !== viewKey || S.phase === 'lobby') { viewKey = key; S.phase === 'lobby' ? lobby() : reveal(); }
-}
-function home() {
-  const c = new URLSearchParams(location.search).get('c') || '';
-  app.innerHTML = `<h1>📞 Зіпсований телефон</h1><div class="card">
-  <label class="lbl">Твій нік</label><input id="nm" maxlength="20" placeholder="Нікнейм" value="${esc(localStorage.getItem('nick') || '')}">
-  <button id="cr" style="width:100%">Створити нову гру</button></div>
-  <div class="card"><label class="lbl">Або приєднайся за кодом</label><input id="cd" maxlength="4" placeholder="КОД" value="${esc(c)}" style="text-transform:uppercase">
-  <button id="jn" style="width:100%">Приєднатися</button></div><div class="err" id="er"></div>`;
-  const go = async (p, extra) => {
-    const nick = document.getElementById('nm').value.trim();
-    if (!nick) return document.getElementById('er').textContent = 'Введи нікнейм';
-    localStorage.setItem('nick', nick);
-    try { const r = await api(p, Object.assign({ name: nick }, extra)); me = r; localStorage.setItem('bp', JSON.stringify(me)); connect(); }
-    catch (e) { document.getElementById('er').textContent = e.message; }
-  };
-  document.getElementById('cr').onclick = () => go('create');
-  document.getElementById('jn').onclick = () => go('join', { code: document.getElementById('cd').value.toUpperCase() });
-}
-function chips() { return S.players.map(p => `<span class="pl ${p.done ? 'done' : ''}">${esc(p.name)}${p.done ? ' ✓' : ''}</span>`).join(''); }
-function updatePlayers() { const e = document.getElementById('pls'); if (e) e.innerHTML = chips(); }
-function lobby() {
-  const N = S.players.length, link = location.origin + '/?c=' + S.code;
-  app.innerHTML = `<h1>Лобі</h1><div class="card"><div class="lbl">Код кімнати</div><div class="code">${S.code}</div>
-  <div class="lbl" style="text-align:center;word-break:break-all">${link}</div>
-  <div style="text-align:center;margin-top:8px"><button class="sec" id="cp">Скопіювати посилання</button></div></div>
-  <div class="card"><b>Гравці (${N}):</b><div>${chips()}</div></div>
-  ${S.host ? `<div class="card"><label class="lbl">Кількість раундів (1–${N}; краще непарне, щоб закінчити малюнком)</label>
-  <input id="rd" type="number" min="1" max="${N}" value="${Math.min(S.settings.rounds, N)}">
-  <label class="lbl">Секунд на малювання</label><input id="ds" type="number" min="10" max="600" value="${S.settings.drawSeconds}">
-  <label class="lbl">Секунд на опис</label><input id="ws" type="number" min="10" max="600" value="${S.settings.writeSeconds}">
-  <button id="st" style="width:100%" ${N < 2 ? 'disabled' : ''}>Почати гру</button><div class="err" id="er"></div></div>` : '<div class="card">Чекаємо, поки ведучий почне гру…</div>'}`;
-  document.getElementById('cp').onclick = () => navigator.clipboard && navigator.clipboard.writeText(link);
-  const st = document.getElementById('st');
-  if (st) st.onclick = async () => {
-    try { await api('start', { rounds: +rd.value, drawSeconds: +ds.value, writeSeconds: +ws.value }); }
-    catch (e) { document.getElementById('er').textContent = e.message; }
-  };
-}
-function play() {
-  sending = false;
-  const draw = S.type === 'draw';
-  if (S.submitted) {
-    app.innerHTML = `<div class="top"><span>Раунд ${S.round}/${S.settings.rounds}</span><span id="timer"></span></div>
-    <div class="card" id="wait"><div class="task">✅ Готово! Чекаємо на інших…</div><div id="pls">${chips()}</div></div>`;
     return;
   }
-  let task;
-  if (draw) task = S.promptType === 'text' && S.round === 1 ? `Намалюй: <u>${esc(S.prompt)}</u>` : `Намалюй: <u>${esc(S.prompt || '(порожньо)')}</u>`;
-  else task = 'Опиши словами, що зображено:';
-  app.innerHTML = `<div class="top"><span>Раунд ${S.round}/${S.settings.rounds}</span><span id="timer"></span></div>
+  const key = S.phase === 'lobby' ? 'lobby:' + S.players.length : 'reveal:' + S.rv.c + ':' + S.rv.s;
+  if (key !== viewKey) { viewKey = key; if (S.phase === 'lobby') lobby(); else reveal(true); }
+}
+
+function home() {
+  if (es) { es.close(); es = null; }
+  const how = `<div class="card how"><h2>🎅 ${t('howTitle')}</h2><ol><li>${t('how1')}</li><li>${t('how2')}</li><li>${t('how3')}</li><li>${t('how4')}</li></ol></div>`;
+  const nick = `<label class="lbl">${t('yourNick')}</label><input id="nm" maxlength="20" placeholder="${esc(t('nickPh'))}" value="${esc(draft.nm)}">`;
+  app.innerHTML = `<div class="hero">${TREE}<h1>${t('title')}</h1></div>` + how + (invite
+    ? `<div class="card"><div class="invite">${t('invited')} <b>${esc(invite)}</b></div>${nick}<button id="jn" style="width:100%">${t('join')}</button>
+       <div style="text-align:center;margin-top:10px"><a class="lnk" id="oth">${t('otherRoom')}</a></div></div>`
+    : `<div class="card">${nick}<button id="cr" style="width:100%">${t('createGame')}</button></div>
+       <div class="card"><label class="lbl">${t('joinByCode')}</label><input id="cd" maxlength="4" placeholder="${esc(t('codePh'))}" value="${esc(draft.cd)}" style="text-transform:uppercase">
+       <button id="jn" class="grn" style="width:100%">${t('join')}</button></div>`) + '<div class="err" id="er"></div>';
+  const go = async (p, extra) => {
+    const nickv = document.getElementById('nm').value.trim();
+    if (!nickv) return document.getElementById('er').textContent = t('enterNick');
+    localStorage.setItem('nick', nickv);
+    try { const r = await api(p, Object.assign({ name: nickv }, extra)); me = r; localStorage.setItem('bp', JSON.stringify(me)); connect(); }
+    catch (e) { document.getElementById('er').textContent = errText(e); }
+  };
+  document.getElementById('nm').oninput = e => draft.nm = e.target.value;
+  const cd = document.getElementById('cd'); if (cd) cd.oninput = e => draft.cd = e.target.value;
+  const cr = document.getElementById('cr'); if (cr) cr.onclick = () => go('create');
+  document.getElementById('jn').onclick = () => go('join', { code: invite || document.getElementById('cd').value.toUpperCase() });
+  const oth = document.getElementById('oth');
+  if (oth) oth.onclick = () => { invite = ''; history.replaceState(null, '', location.pathname); home(); };
+}
+
+function chips() { return S.players.map(p => `<span class="pl ${p.done ? 'done' : ''}">${esc(p.name)}${p.done ? ' ✓' : ''}</span>`).join(''); }
+function updatePlayers() { const e = document.getElementById('pls'); if (e) e.innerHTML = chips(); }
+function qrSvg(text) {
+  try { const q = qrcode(0, 'M'); q.addData(text); q.make(); return q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); } catch (e) { return ''; }
+}
+function copyText(text) {
+  if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
+  return new Promise((ok, no) => {
+    const ta = document.createElement('textarea'); ta.value = text; ta.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy') ? ok() : no(); } catch (e) { no(e); } ta.remove();
+  });
+}
+function lobby() {
+  sayList = [];
+  const N = S.players.length, link = location.origin + '/?c=' + S.code;
+  const prev = { rd: val('rd'), ds: val('ds'), ws: val('ws') };
+  const rdv = rdTouched && prev.rd !== null ? prev.rd : Math.min(S.settings.rounds, N);
+  app.innerHTML = `<h1>🎄 ${t('lobby')}</h1><div class="card"><div class="lbl" style="text-align:center">${t('roomCode')}</div><div class="code">${S.code}</div>
+  <div class="lbl" style="text-align:center">${t('scanQr')}</div><div class="qr">${qrSvg(link)}</div>
+  <div class="lbl" style="text-align:center;word-break:break-all">${esc(link)}</div>
+  <div style="text-align:center;margin-top:8px"><button class="sec" id="cp">${t('copyLink')}</button></div></div>
+  <div class="card"><b>${t('players')} (${N}):</b><div>${chips()}</div></div>
+  ${S.host ? `<div class="card"><label class="lbl">${t('roundsLbl', { N })}</label>
+  <input id="rd" type="number" min="1" max="${N}" value="${esc(rdv)}">
+  <label class="lbl">${t('drawSec')}</label><input id="ds" type="number" min="10" max="600" value="${esc(prev.ds ?? S.settings.drawSeconds)}">
+  <label class="lbl">${t('writeSec')}</label><input id="ws" type="number" min="10" max="600" value="${esc(prev.ws ?? S.settings.writeSeconds)}">
+  <button id="st" style="width:100%" ${N < 2 ? 'disabled' : ''}>🎁 ${t('start')}</button><div class="err" id="er"></div></div>` : `<div class="card">${t('waitHost')}</div>`}`;
+  document.getElementById('cp').onclick = async e => {
+    const b = e.target; try { await copyText(link); b.textContent = t('copied'); setTimeout(() => b.textContent = t('copyLink'), 1500); } catch (_) { }
+  };
+  const rd = document.getElementById('rd'); if (rd) rd.oninput = () => rdTouched = true;
+  const st = document.getElementById('st');
+  if (st) st.onclick = async () => {
+    try { await api('start', { rounds: +rd.value, drawSeconds: +val('ds'), writeSeconds: +val('ws') }); rdTouched = false; }
+    catch (e) { document.getElementById('er').textContent = errText(e); }
+  };
+}
+
+function play() {
+  sending = false; sayList = [];
+  const draw = S.type === 'draw';
+  if (S.submitted) {
+    app.innerHTML = `<div class="top"><span>${t('round', { r: S.round, n: S.settings.rounds })}</span><span id="timer"></span></div>
+    <div class="card" id="wait"><div class="task" style="color:#2e7d32;text-shadow:none">${t('waitOthers')}</div><div id="pls">${chips()}</div></div>`;
+    return;
+  }
+  let task = '', pic = '';
+  if (draw) {
+    const w = S.promptType === 'word' ? wordOf(S.prompt) : (S.prompt || t('empty'));
+    task = `${t('drawTask')} <u>${esc(w)}</u> ${sayBtn(w)}`;
+  } else {
+    task = t('describeTask');
+    pic = S.prompt ? `<img class="pic" src="${S.prompt}">` : `<div class="card">${t('noDrawPrev')}</div>`;
+  }
+  app.innerHTML = `<div class="top"><span>${t('round', { r: S.round, n: S.settings.rounds })}</span><span id="timer"></span></div>
   <div class="task">${task}</div>
-  ${draw ? `<canvas id="cv" width="640" height="480"></canvas><div class="tools" id="tl"></div>` :
-    (S.prompt ? `<img class="pic" src="${S.prompt}">` : `<div class="card">(попередній гравець не встиг намалювати)</div>`) +
-    `<textarea id="tx" rows="3" maxlength="200" placeholder="Опиши картинку…"></textarea>`}
-  <button id="ok" style="width:100%">Готово</button><div id="pls" style="margin-top:10px">${chips()}</div>`;
+  ${draw ? `<canvas id="cv" width="640" height="480"></canvas><div class="tools" id="tl"></div>` : pic + `<textarea id="tx" rows="3" maxlength="200" placeholder="${esc(t('descPh'))}"></textarea>`}
+  <button id="ok" style="width:100%">${t('done')}</button><div id="pls" style="margin-top:10px">${chips()}</div>`;
   if (draw) initCanvas();
   document.getElementById('ok').onclick = submit;
 }
@@ -124,7 +346,7 @@ function initCanvas() {
   const colors = ['#000000', '#e53935', '#fb8c00', '#fdd835', '#43a047', '#1e88e5', '#8e24aa', '#6d4c41', '#ffffff'];
   const tl = document.getElementById('tl');
   tl.innerHTML = colors.map(k => `<button class="sw ${k === color ? 'on' : ''}" data-c="${k}" style="background:${k}"></button>`).join('') +
-    `<button class="sec" data-s="3">Тонко</button><button class="sec" data-s="8">Середньо</button><button class="sec" data-s="20">Товсто</button>
+    `<button class="sec" data-s="3">${t('thin')}</button><button class="sec" data-s="8">${t('mid')}</button><button class="sec" data-s="20">${t('thick')}</button>
      <button class="sec" id="un">↶</button><button class="sec" id="cl">🗑</button>`;
   tl.onclick = e => {
     const b = e.target.closest('button'); if (!b) return;
@@ -147,20 +369,142 @@ async function submit() {
   try { await api('submit', { round: S.round, content }); } catch (e) { sending = false; }
 }
 setInterval(() => {
-  const t = document.getElementById('timer');
-  if (!t || !S || S.phase !== 'play') return;
+  const el = document.getElementById('timer');
+  if (!el || !S || S.phase !== 'play') return;
   const left = Math.max(0, Math.ceil((S.deadline - (Date.now() + offset)) / 1000));
-  t.textContent = '⏱ ' + left;
+  el.textContent = '⏱ ' + left;
   if (left === 0 && !S.submitted) submit();
 }, 250);
-function reveal() {
-  app.innerHTML = `<h1>🎉 Результати</h1>` + S.chains.map(ch => `<div class="card"><b>Ланцюжок ${esc(ch.owner)}</b>
-  <div class="lbl">Початкове слово: ${esc(ch.word)}</div>` + ch.entries.map(e => `<div class="entry"><small>${esc(e.by)} ${e.type === 'draw' ? 'намалював(ла)' : 'описав(ла)'}:</small>` +
-    (e.type === 'draw' ? (e.content ? `<img class="pic" src="${e.content}">` : '<div class="txt">(не встиг(ла) намалювати)</div>') : `<div class="txt">${esc(e.content || '(не встиг(ла))')}</div>`) + '</div>').join('') + '</div>').join('') +
-    (S.host ? '<button id="nw" style="width:100%">Нова гра в цій кімнаті</button>' : '');
-  const n = document.getElementById('nw'); if (n) n.onclick = () => api('reset');
+
+/* ---- Результати: ведучий по кроках відкриває ланцюжки; початок і кінець порівнюються ---- */
+function entryBody(e) {
+  if (e.type === 'draw') return e.content ? `<img class="pic" src="${e.content}">` : `<div class="txt">${esc(t('noTime'))}</div>`;
+  return e.content ? `<div class="txt"><span>${esc(e.content)}</span>${sayBtn(e.content)}</div>` : `<div class="txt">${esc(t('nothing'))}</div>`;
 }
-if (me) connect(); else home();
+function reveal(fromServer) {
+  sayList = [];
+  const N = S.chains.length, { c, s } = S.rv, ch = S.chains[c], E = ch.entries.length;
+  const stage = viewAll ? E + 1 : s, word = wordOf(ch.word);
+  const people = ch.entries.map(e => `<span>${e.type === 'draw' ? '🎨' : '✏️'} ${esc(e.by)}</span>`).join(' → ');
+  let h = `<h1>🎁 ${t('results')}</h1><div class="nav">` +
+    S.chains.map((_, i) => `<button class="chip ${i === c ? 'on' : ''}" data-a="goto" data-i="${i}" ${S.host ? '' : 'disabled'}>${i + 1}</button>`).join('') + '</div>';
+  h += `<div class="card"><b>🎄 ${t('chainN', { n: c + 1, total: N })}</b>
+    <div class="who"><div class="lbl">${t('participants')}:</div>${people}</div>
+    <div class="entry"><small>🎯 ${t('startWord')}:</small><div class="txt big"><span>${esc(word)}</span>${sayBtn(word)}</div></div>`;
+  for (let i = 0; i < Math.min(stage, E); i++) {
+    const e = ch.entries[i];
+    h += `<div class="entry"><small>${e.type === 'draw' ? '🎨' : '✏️'} ${t(e.type === 'draw' ? 'drewBy' : 'wroteBy', { n: esc(e.by) })}:</small>${entryBody(e)}</div>`;
+  }
+  if (stage >= E + 1) {
+    const last = ch.entries[E - 1];
+    h += `<div class="cmpt">${t('compareTitle')}</div><div class="cmp">
+      <div class="cbox"><div class="lbl">🎯 ${t('compStart')}</div><div class="txt big"><span>${esc(word)}</span>${sayBtn(word)}</div></div>
+      <div class="cbox"><div class="lbl">🏁 ${t('compEnd')} — ${last.type === 'draw' ? '🎨' : '✏️'} ${esc(last.by)}</div>${entryBody(last)}</div></div>`;
+  }
+  h += '</div>';
+  const atEnd = c === N - 1 && s === E + 1;
+  if (S.host) {
+    h += `<div class="row"><button class="sec" data-a="prev" ${c === 0 && s === 0 ? 'disabled' : ''}>${t('prev')}</button><button data-a="next" ${atEnd ? 'disabled' : ''}>${t('next')}</button></div>`;
+  } else h += `<div class="top" style="justify-content:center;font-size:14px">${t('hostControls')}</div>`;
+  h += `<div class="card" style="margin-top:12px"><button class="sec" data-a="all" style="width:100%">${viewAll ? t('stepByStep') : t('showAll')}</button>
+    <label class="chk"><input type="checkbox" id="ar" ${autoRead ? 'checked' : ''}>${t('autoRead')}</label></div>`;
+  if (atEnd) h += `<div class="fin">${t('finish')}</div>` + (S.host ? `<button class="grn" data-a="new" style="width:100%">${t('newGame')}</button>` : '');
+  app.innerHTML = h;
+  document.getElementById('ar').onchange = e => { autoRead = e.target.checked; localStorage.setItem('autoread', autoRead ? '1' : '0'); if (!autoRead && 'speechSynthesis' in window) speechSynthesis.cancel(); };
+  // автоозвучення нового опису, який щойно відкрив ведучий
+  if (fromServer && autoRead && !viewAll && s >= 1 && s <= E) { const e = ch.entries[s - 1]; if (e.type === 'write' && e.content) speak(e.content); }
+}
+app.addEventListener('click', async e => {
+  const b = e.target.closest('[data-a]'); if (!b || b.disabled) return;
+  const a = b.dataset.a;
+  try {
+    if (a === 'next') await api('rv', { dir: 1 });
+    else if (a === 'prev') await api('rv', { dir: -1 });
+    else if (a === 'goto') await api('rv', { to: +b.dataset.i });
+    else if (a === 'new') await api('reset');
+    else if (a === 'all') { viewAll = !viewAll; reveal(false); }
+    else if (a === 'say') speak(sayList[+b.dataset.i]);
+  } catch (_) { }
+});
+
+/* ====================== Різдвяний настрій: гірлянда і сніг ====================== */
+(function () {
+  const L = document.getElementById('lights'); L.innerHTML = '<i></i>'.repeat(Math.max(8, Math.round(innerWidth / 36)));
+  const c = document.getElementById('snow'), x = c.getContext('2d'); let W, H;
+  const size = () => { W = c.width = innerWidth; H = c.height = innerHeight; };
+  addEventListener('resize', size); size();
+  const fl = Array.from({ length: Math.min(90, Math.floor(innerWidth / 9) + 20) }, () => ({ x: Math.random() * W, y: Math.random() * H, r: 1 + Math.random() * 3, s: .35 + Math.random() * 1.1, d: Math.random() * 6 }));
+  function tick() {
+    x.clearRect(0, 0, W, H); x.fillStyle = '#fff'; x.globalAlpha = .85;
+    for (const f of fl) { f.y += f.s; f.d += .012; f.x += Math.sin(f.d) * .6; if (f.y > H + 5) { f.y = -5; f.x = Math.random() * W; } x.beginPath(); x.arc(f.x, f.y, f.r, 0, 7); x.fill(); }
+    requestAnimationFrame(tick);
+  }
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) tick();
+})();
+
+/* ====================== Фонова різдвяна музика (синтез у браузері) ====================== */
+// Запис: "нота:тривалість_у_долях"; r — пауза. Мелодії спрощені.
+const SONGS = [
+  { name: 'Jingle Bells', bpm: 150, rep: 1, notes:
+    'E5:1 E5:1 E5:2 E5:1 E5:1 E5:2 E5:1 G5:1 C5:1.5 D5:.5 E5:4 F5:1 F5:1 F5:1.5 F5:.5 F5:1 E5:1 E5:1 E5:.5 E5:.5 E5:1 D5:1 D5:1 E5:1 D5:2 G5:2 ' +
+    'E5:1 E5:1 E5:2 E5:1 E5:1 E5:2 E5:1 G5:1 C5:1.5 D5:.5 E5:4 F5:1 F5:1 F5:1.5 F5:.5 F5:1 E5:1 E5:1 E5:.5 E5:.5 G5:1 G5:1 F5:1 D5:1 C5:4' },
+  { name: 'We Wish You a Merry Christmas', bpm: 140, rep: 2, notes:
+    'D5:1 G5:1 G5:.5 A5:.5 G5:.5 F#5:.5 E5:1 E5:1 E5:1 A5:1 A5:.5 B5:.5 A5:.5 G5:.5 F#5:1 D5:1 D5:1 ' +
+    'B5:1 B5:.5 C6:.5 B5:.5 A5:.5 G5:1 E5:1 D5:.5 D5:.5 E5:1 A5:1 F#5:1 G5:3 r:1' },
+  { name: 'Silent Night', bpm: 66, rep: 1, notes:
+    'G4:1.5 A4:.5 G4:1 E4:3 G4:1.5 A4:.5 G4:1 E4:3 D5:1.5 D5:.5 B4:1 C5:1.5 C5:.5 G4:1 ' +
+    'A4:2 A4:1 C5:1.5 B4:.5 A4:1 G4:1.5 A4:.5 G4:1 E4:3 A4:2 A4:1 C5:1.5 B4:.5 A4:1 G4:1.5 A4:.5 G4:1 E4:3 ' +
+    'D5:2 F5:1.5 D5:.5 B4:1 C5:3 E5:2 C5:1.5 G4:.5 E4:1 G4:1.5 F4:.5 D4:1 C4:4' }
+];
+const NOTE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+const midi = n => { const m = /^([A-G])(#|b)?(\d)$/.exec(n); return 12 * (+m[3] + 1) + NOTE[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0); };
+SONGS.forEach(s => {
+  let b = 0; s.parsed = { notes: [], total: 0 };
+  s.notes.trim().split(/\s+/).forEach(tok => { const [n, d] = tok.split(':'), dur = parseFloat(d); if (n !== 'r') s.parsed.notes.push([440 * Math.pow(2, (midi(n) - 69) / 12), b, dur]); b += dur; });
+  s.parsed.total = b;
+});
+let AC = null, master = null, songGain = null, mTimer = null, mPlaying = false, mIdx = 0, musicOn = localStorage.getItem('music') !== 'off';
+function bell(dest, f, t0, dur) {
+  const g = AC.createGain(); g.connect(dest);
+  g.gain.setValueAtTime(.0001, t0); g.gain.exponentialRampToValueAtTime(.2, t0 + .015);
+  g.gain.exponentialRampToValueAtTime(.07, t0 + Math.max(.1, dur * .6)); g.gain.exponentialRampToValueAtTime(.0001, t0 + dur + .35);
+  [[1, 1, 'sine'], [2, .35, 'sine'], [3, .12, 'triangle'], [4.01, .07, 'sine']].forEach(([mul, a, type]) => {
+    const o = AC.createOscillator(), og = AC.createGain(); o.type = type; o.frequency.value = f * mul; og.gain.value = a;
+    o.connect(og); og.connect(g); o.start(t0); o.stop(t0 + dur + .4);
+  });
+}
+function playSong() {
+  if (!mPlaying) return;
+  const s = SONGS[mIdx++ % SONGS.length], spb = 60 / s.bpm;
+  songGain = AC.createGain(); songGain.connect(master);
+  let t0 = AC.currentTime + .1; const start = t0;
+  for (let r = 0; r < s.rep; r++) { for (const [f, b, d] of s.parsed.notes) bell(songGain, f, t0 + b * spb, d * spb); t0 += s.parsed.total * spb; }
+  mTimer = setTimeout(playSong, (t0 - start + 1.6) * 1000);
+}
+function startMusic() {
+  if (mPlaying) return;
+  if (!AC) {
+    const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
+    AC = new C(); master = AC.createGain(); master.gain.value = .45; master.connect(AC.destination);
+  }
+  if (AC.state === 'suspended') AC.resume();
+  mPlaying = true; playSong();
+}
+function stopMusic() {
+  mPlaying = false; clearTimeout(mTimer);
+  if (songGain) { try { songGain.gain.cancelScheduledValues(0); songGain.gain.setValueAtTime(0, AC.currentTime); } catch (e) { } songGain.disconnect(); songGain = null; }
+}
+function setMusic(on) { musicOn = on; localStorage.setItem('music', on ? 'on' : 'off'); on ? startMusic() : stopMusic(); applyStatic(); }
+document.getElementById('mus').onclick = () => setMusic(!musicOn);
+// браузери дозволяють звук лише після жесту користувача — стартуємо при першому дотику/кліку
+['click', 'touchend', 'keydown'].forEach(ev => document.addEventListener(ev, e => {
+  if (musicOn && !mPlaying && !document.hidden && !(e.target.closest && e.target.closest('#mus'))) startMusic();
+}, true));
+document.addEventListener('visibilitychange', () => { if (document.hidden) stopMusic(); else if (musicOn) startMusic(); });
+
+/* ====================== Старт ====================== */
+applyStatic();
+if (me && (!invite || me.code === invite)) connect(); else home();
 </script>
 </body>
 </html>
