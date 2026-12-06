@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Зіпсований телефон</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,sans-serif;background:#f4f1ea;color:#222}
+#app{max-width:720px;margin:0 auto;padding:14px}
+h1{margin:8px 0 14px;font-size:26px}
+.card{background:#fff;border-radius:14px;padding:14px;margin-bottom:12px;box-shadow:0 1px 4px #0002}
+input,textarea{width:100%;padding:12px;font-size:16px;border:2px solid #ddd;border-radius:10px;margin:4px 0 8px;font-family:inherit}
+button{padding:12px 16px;font-size:16px;border:0;border-radius:10px;background:#3b6cf5;color:#fff;cursor:pointer;font-weight:600}
+button.sec{background:#e5e5e5;color:#222}
+button:disabled{opacity:.5}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row>*{flex:1}
+.pl{display:inline-block;background:#eef;padding:6px 10px;border-radius:20px;margin:3px}
+.pl.done{background:#cfc}
+.code{font-size:34px;letter-spacing:6px;font-weight:800;text-align:center}
+.top{display:flex;justify-content:space-between;align-items:center;font-weight:700}
+#timer{font-size:28px;color:#d33}
+canvas{width:100%;background:#fff;border:2px solid #333;border-radius:10px;touch-action:none;display:block}
+.tools{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0;align-items:center}
+.sw{width:32px;height:32px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1px #888;padding:0}
+.sw.on{box-shadow:0 0 0 3px #3b6cf5}
+.tools button{padding:8px 12px}
+.task{font-size:22px;font-weight:700;text-align:center;padding:10px}
+img.pic{width:100%;border:2px solid #333;border-radius:10px;background:#fff}
+.entry{margin:10px 0}.entry small{color:#666;display:block;margin-bottom:4px}
+.txt{font-size:20px;background:#fff8d6;padding:10px;border-radius:10px}
+.lbl{font-size:13px;color:#555}
+.err{color:#c00;min-height:20px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+const app = document.getElementById('app');
+let S = null, me = JSON.parse(localStorage.getItem('bp') || 'null'), es = null, offset = 0, viewKey = '', sending = false, cv = null;
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+async function api(p, b) {
+  const r = await fetch('/api/' + p, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({}, me, b)) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || 'Помилка');
+  return j;
+}
+function connect() {
+  if (es) es.close();
+  es = new EventSource('/api/events?code=' + me.code + '&pid=' + me.pid);
+  es.onmessage = e => { S = JSON.parse(e.data); offset = S.now - Date.now(); render(); };
+  es.onerror = () => { if (es.readyState === 2) { me = null; localStorage.removeItem('bp'); S = null; viewKey = ''; render(); } };
+}
+function render() {
+  if (!S) return home();
+  const key = S.phase + ':' + S.round + ':' + S.players.length;
+  if (S.phase === 'play') {
+    if (key !== viewKey || (S.submitted && !document.getElementById('wait'))) { viewKey = key; play(); }
+    else updatePlayers();
+  } else if (key !== viewKey || S.phase === 'lobby') { viewKey = key; S.phase === 'lobby' ? lobby() : reveal(); }
+}
+function home() {
+  const c = new URLSearchParams(location.search).get('c') || '';
+  app.innerHTML = `<h1>📞 Зіпсований телефон</h1><div class="card">
+  <label class="lbl">Твій нік</label><input id="nm" maxlength="20" placeholder="Нікнейм" value="${esc(localStorage.getItem('nick') || '')}">
+  <button id="cr" style="width:100%">Створити нову гру</button></div>
+  <div class="card"><label class="lbl">Або приєднайся за кодом</label><input id="cd" maxlength="4" placeholder="КОД" value="${esc(c)}" style="text-transform:uppercase">
+  <button id="jn" style="width:100%">Приєднатися</button></div><div class="err" id="er"></div>`;
+  const go = async (p, extra) => {
+    const nick = document.getElementById('nm').value.trim();
+    if (!nick) return document.getElementById('er').textContent = 'Введи нікнейм';
+    localStorage.setItem('nick', nick);
+    try { const r = await api(p, Object.assign({ name: nick }, extra)); me = r; localStorage.setItem('bp', JSON.stringify(me)); connect(); }
+    catch (e) { document.getElementById('er').textContent = e.message; }
+  };
+  document.getElementById('cr').onclick = () => go('create');
+  document.getElementById('jn').onclick = () => go('join', { code: document.getElementById('cd').value.toUpperCase() });
+}
+function chips() { return S.players.map(p => `<span class="pl ${p.done ? 'done' : ''}">${esc(p.name)}${p.done ? ' ✓' : ''}</span>`).join(''); }
+function updatePlayers() { const e = document.getElementById('pls'); if (e) e.innerHTML = chips(); }
+function lobby() {
+  const N = S.players.length, link = location.origin + '/?c=' + S.code;
+  app.innerHTML = `<h1>Лобі</h1><div class="card"><div class="lbl">Код кімнати</div><div class="code">${S.code}</div>
+  <div class="lbl" style="text-align:center;word-break:break-all">${link}</div>
+  <div style="text-align:center;margin-top:8px"><button class="sec" id="cp">Скопіювати посилання</button></div></div>
+  <div class="card"><b>Гравці (${N}):</b><div>${chips()}</div></div>
+  ${S.host ? `<div class="card"><label class="lbl">Кількість раундів (1–${N}; краще непарне, щоб закінчити малюнком)</label>
+  <input id="rd" type="number" min="1" max="${N}" value="${Math.min(S.settings.rounds, N)}">
+  <label class="lbl">Секунд на малювання</label><input id="ds" type="number" min="10" max="600" value="${S.settings.drawSeconds}">
+  <label class="lbl">Секунд на опис</label><input id="ws" type="number" min="10" max="600" value="${S.settings.writeSeconds}">
+  <button id="st" style="width:100%" ${N < 2 ? 'disabled' : ''}>Почати гру</button><div class="err" id="er"></div></div>` : '<div class="card">Чекаємо, поки ведучий почне гру…</div>'}`;
+  document.getElementById('cp').onclick = () => navigator.clipboard && navigator.clipboard.writeText(link);
+  const st = document.getElementById('st');
+  if (st) st.onclick = async () => {
+    try { await api('start', { rounds: +rd.value, drawSeconds: +ds.value, writeSeconds: +ws.value }); }
+    catch (e) { document.getElementById('er').textContent = e.message; }
+  };
+}
+function play() {
+  sending = false;
+  const draw = S.type === 'draw';
+  if (S.submitted) {
+    app.innerHTML = `<div class="top"><span>Раунд ${S.round}/${S.settings.rounds}</span><span id="timer"></span></div>
+    <div class="card" id="wait"><div class="task">✅ Готово! Чекаємо на інших…</div><div id="pls">${chips()}</div></div>`;
+    return;
+  }
+  let task;
+  if (draw) task = S.promptType === 'text' && S.round === 1 ? `Намалюй: <u>${esc(S.prompt)}</u>` : `Намалюй: <u>${esc(S.prompt || '(порожньо)')}</u>`;
+  else task = 'Опиши словами, що зображено:';
+  app.innerHTML = `<div class="top"><span>Раунд ${S.round}/${S.settings.rounds}</span><span id="timer"></span></div>
+  <div class="task">${task}</div>
+  ${draw ? `<canvas id="cv" width="640" height="480"></canvas><div class="tools" id="tl"></div>` :
+    (S.prompt ? `<img class="pic" src="${S.prompt}">` : `<div class="card">(попередній гравець не встиг намалювати)</div>`) +
+    `<textarea id="tx" rows="3" maxlength="200" placeholder="Опиши картинку…"></textarea>`}
+  <button id="ok" style="width:100%">Готово</button><div id="pls" style="margin-top:10px">${chips()}</div>`;
+  if (draw) initCanvas();
+  document.getElementById('ok').onclick = submit;
+}
+function initCanvas() {
+  const c = document.getElementById('cv'), x = c.getContext('2d');
+  x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.lineCap = x.lineJoin = 'round';
+  let color = '#000', size = 5, drawing = false, hist = [];
+  const colors = ['#000000', '#e53935', '#fb8c00', '#fdd835', '#43a047', '#1e88e5', '#8e24aa', '#6d4c41', '#ffffff'];
+  const tl = document.getElementById('tl');
+  tl.innerHTML = colors.map(k => `<button class="sw ${k === color ? 'on' : ''}" data-c="${k}" style="background:${k}"></button>`).join('') +
+    `<button class="sec" data-s="3">Тонко</button><button class="sec" data-s="8">Середньо</button><button class="sec" data-s="20">Товсто</button>
+     <button class="sec" id="un">↶</button><button class="sec" id="cl">🗑</button>`;
+  tl.onclick = e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.c) { color = b.dataset.c; tl.querySelectorAll('.sw').forEach(s => s.classList.toggle('on', s === b)); }
+    if (b.dataset.s) size = +b.dataset.s;
+  };
+  document.getElementById('un').onclick = () => { const h = hist.pop(); if (h) x.putImageData(h, 0, 0); };
+  document.getElementById('cl').onclick = () => { snap(); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); };
+  const snap = () => { hist.push(x.getImageData(0, 0, c.width, c.height)); if (hist.length > 15) hist.shift(); };
+  const pos = e => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) * c.width / r.width, (e.clientY - r.top) * c.height / r.height]; };
+  c.onpointerdown = e => { c.setPointerCapture(e.pointerId); snap(); drawing = true; const [a, b] = pos(e); x.strokeStyle = x.fillStyle = color; x.lineWidth = size; x.beginPath(); x.arc(a, b, size / 2, 0, 7); x.fill(); x.beginPath(); x.moveTo(a, b); };
+  c.onpointermove = e => { if (!drawing) return; const [a, b] = pos(e); x.lineTo(a, b); x.stroke(); };
+  c.onpointerup = c.onpointercancel = () => { drawing = false; };
+  cv = c;
+}
+async function submit() {
+  if (sending || !S || S.phase !== 'play' || S.submitted) return;
+  sending = true;
+  const content = S.type === 'draw' ? cv.toDataURL('image/jpeg', 0.7) : (document.getElementById('tx').value || '');
+  try { await api('submit', { round: S.round, content }); } catch (e) { sending = false; }
+}
+setInterval(() => {
+  const t = document.getElementById('timer');
+  if (!t || !S || S.phase !== 'play') return;
+  const left = Math.max(0, Math.ceil((S.deadline - (Date.now() + offset)) / 1000));
+  t.textContent = '⏱ ' + left;
+  if (left === 0 && !S.submitted) submit();
+}, 250);
+function reveal() {
+  app.innerHTML = `<h1>🎉 Результати</h1>` + S.chains.map(ch => `<div class="card"><b>Ланцюжок ${esc(ch.owner)}</b>
+  <div class="lbl">Початкове слово: ${esc(ch.word)}</div>` + ch.entries.map(e => `<div class="entry"><small>${esc(e.by)} ${e.type === 'draw' ? 'намалював(ла)' : 'описав(ла)'}:</small>` +
+    (e.type === 'draw' ? (e.content ? `<img class="pic" src="${e.content}">` : '<div class="txt">(не встиг(ла) намалювати)</div>') : `<div class="txt">${esc(e.content || '(не встиг(ла))')}</div>`) + '</div>').join('') + '</div>').join('') +
+    (S.host ? '<button id="nw" style="width:100%">Нова гра в цій кімнаті</button>' : '');
+  const n = document.getElementById('nw'); if (n) n.onclick = () => api('reset');
+}
+if (me) connect(); else home();
+</script>
+</body>
+</html>
