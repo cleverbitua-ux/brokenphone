@@ -8,6 +8,10 @@ const rooms = {};
 // Кількість слів у списку WORDS на клієнті (index.html). Сервер зберігає лише індекс слова,
 // а клієнт показує його мовою інтерфейсу. Тримай число синхронізованим зі списками в index.html.
 const WORD_COUNT = 46;
+const MAX_ROUNDS = 20; // раундів може бути більше, ніж гравців: тоді ланцюжки повертаються до тих, хто вже грав
+// Номінації: для малюнків — 2,3,5,6; для описів — 1,4,5.
+// 1 Олень року, 2 Святковий Ван Гог, 3 Майстер мандаринового абстракціонізму, 4 Дух Різдва, 5 Зламаний телефон, 6 Пікассо на мінімалках
+const NOMS = { draw: [2, 3, 5, 6], write: [1, 4, 5] };
 
 const rid = () => crypto.randomBytes(8).toString('hex');
 const clamp = (v, a, b, d) => { v = parseInt(v); return isNaN(v) ? d : Math.max(a, Math.min(b, v)); };
@@ -39,11 +43,20 @@ function deviceCookie(req, res) {
   return id;
 }
 
+// Поточний елемент, який показує ведучий (крок 1..E = запис ланцюжка); null — нема за що голосувати.
+function curItem(room) {
+  if (room.phase !== 'reveal') return null;
+  const { c, s } = room.rv, ch = room.chains[c];
+  if (!ch || s < 1 || s > ch.entries.length) return null;
+  const e = ch.entries[s - 1];
+  if (e.content === null || e.content === '') return null;
+  return { key: c + ':' + (s - 1), kind: e.type, by: e.by, c, i: s - 1 };
+}
 function view(room, pid, withChains) {
   const pi = room.players.findIndex(p => p.id === pid);
   const v = {
     now: Date.now(), code: room.code, phase: room.phase, host: pi === 0,
-    players: room.players.map(p => ({ name: p.name, done: room.phase === 'play' && p.id in room.sub })),
+    players: room.players.map(p => ({ uid: p.uid, name: p.name, done: room.phase === 'play' && p.id in room.sub })),
     settings: { rounds: room.rounds, drawSeconds: room.drawSeconds, writeSeconds: room.writeSeconds },
     round: room.round, deadline: room.deadline, name: room.players[pi].name,
   };
@@ -54,18 +67,76 @@ function view(room, pid, withChains) {
     v.promptType = room.round === 1 ? 'word' : ch.entries[room.round - 2].type; // word | draw | write
     v.submitted = pid in room.sub;
   }
-  if (room.phase === 'reveal') {
-    v.rv = room.rv;                       // який ланцюжок і який крок зараз показує ведучий
-    if (withChains) v.chains = room.chains; // великі дані (малюнки) шлемо лише один раз
+  if (room.phase === 'reveal' || room.phase === 'awards') {
+    v.rv = room.rv;                                 // який ланцюжок і який крок зараз показує ведучий
+    if (pi === 0 && withChains) v.chains = room.chains; // зміст результатів (малюнки) бачить і отримує лише ведучий
+    if (room.phase === 'awards') v.awards = room.awards;
+    const cur = curItem(room);
+    if (room.phase === 'reveal' && cur) { // учасникам — лише дані для голосування, без самого змісту
+      const votes = room.votes[cur.key] || {};
+      v.cur = { key: cur.key, kind: cur.kind, own: cur.by === room.players[pi].name, mine: votes[pid] || 0 };
+      if (pi === 0) {
+        v.cur.voted = Object.keys(votes).length;
+        v.cur.eligible = room.players.filter(p => p.name !== cur.by).length;
+      }
+    }
   }
   return v;
 }
-function broadcast(room) {
-  for (const c of room.clients) {
-    const wc = room.phase === 'reveal' && !c.sentChains;
-    if (wc) c.sentChains = true;
-    c.res.write('data: ' + JSON.stringify(view(room, c.pid, wc)) + '\n\n');
+function push(room, c) {
+  const host = room.players[0].id === c.pid;
+  const wc = host && (room.phase === 'reveal' || room.phase === 'awards') && !c.sentChains;
+  if (wc) c.sentChains = true;
+  try { c.res.write('data: ' + JSON.stringify(view(room, c.pid, wc)) + '\n\n'); } catch (e) { }
+}
+function broadcast(room) { for (const c of room.clients) push(room, c); }
+function dropClients(room, pred) { // повідомляє клієнтів, що вони більше не в кімнаті, і закриває потік
+  for (const c of [...room.clients]) if (pred(c)) { try { c.res.write('data: {"gone":true}\n\n'); c.res.end(); } catch (e) { } room.clients.delete(c); }
+}
+
+// ---- підсумки голосування ----
+function computeAwards(room) {
+  const t = {}; for (let n = 1; n <= 6; n++) t[n] = { player: {}, chain: {}, item: {}, total: 0 };
+  for (const [key, vs] of Object.entries(room.votes)) {
+    const [c, i] = key.split(':').map(Number), e = room.chains[c] && room.chains[c].entries[i]; if (!e) continue;
+    for (const n of Object.values(vs)) {
+      const x = t[n]; x.total++;
+      x.player[e.by] = (x.player[e.by] || 0) + 1; x.chain[c] = (x.chain[c] || 0) + 1; x.item[key] = (x.item[key] || 0) + 1;
+    }
   }
+  const names = c => [...new Set(room.chains[c].entries.map(e => e.by))];
+  return [1, 2, 3, 4, 5, 6].map(nom => {
+    const x = t[nom], byChain = nom === 4, map = byChain ? x.chain : x.player;
+    const rows = Object.entries(map).sort((a, b) => b[1] - a[1]), max = rows.length ? rows[0][1] : 0, top = rows.filter(r => r[1] === max);
+    let winners = [], ref = null;
+    if (rows.length) {
+      if (byChain) { winners = [...new Set(top.flatMap(r => names(+r[0])))]; ref = { c: +top[0][0], i: -1 }; }
+      else {
+        winners = top.map(r => r[0]);
+        const best = Object.entries(x.item).filter(([k]) => winners.includes(room.chains[+k.split(':')[0]].entries[+k.split(':')[1]].by)).sort((a, b) => b[1] - a[1])[0];
+        if (best) { const [c, i] = best[0].split(':').map(Number); ref = { c, i }; }
+      }
+    }
+    return { nom, winners, votes: max, total: x.total, top: ref,
+      ranking: rows.slice(0, 6).map(([k, v]) => ({ name: byChain ? names(+k).join(' → ') : k, votes: v })) };
+  });
+}
+function saveStats(room) { // статистика голосів дописується у файл votes-stats.jsonl (по рядку на гру)
+  try {
+    const items = Object.entries(room.votes).map(([key, vs]) => {
+      const [c, i] = key.split(':').map(Number), e = room.chains[c].entries[i], per = {};
+      Object.values(vs).forEach(n => per[n] = (per[n] || 0) + 1);
+      return { chain: c + 1, step: i + 1, by: e.by, kind: e.type, votes: per };
+    });
+    fs.appendFileSync(path.join(__dirname, 'votes-stats.jsonl'), JSON.stringify({ time: new Date().toISOString(), room: room.code,
+      players: room.players.map(p => p.name), rounds: room.rounds, awards: room.awards, items }) + '\n');
+  } catch (e) { }
+}
+function toLobby(room) {
+  clearTimeout(room.timer);
+  room.phase = 'lobby'; room.round = 0; room.chains = []; room.rv = { c: 0, s: 0 }; room.sub = {}; room.votes = {}; room.awards = null;
+  for (const c of room.clients) c.sentChains = false;
+  broadcast(room);
 }
 function startRound(room) {
   room.sub = {};
@@ -100,9 +171,9 @@ const handlers = {
   create(b, room, pid, ids) {
     const code = newCode(), id = rid();
     rooms[code] = {
-      code, phase: 'lobby', players: [{ id, name: String(b.name || '').trim().slice(0, 20) || 'Player' }],
+      code, phase: 'lobby', players: [{ id, uid: rid().slice(0, 8), name: String(b.name || '').trim().slice(0, 20) || 'Player' }],
       rounds: 5, drawSeconds: 60, writeSeconds: 30, round: 0, chains: [], sub: {}, clients: new Set(), last: Date.now(),
-      devices: new Map(ids.map(i => [i, id])), rv: { c: 0, s: 0 },
+      devices: new Map(ids.map(i => [i, id])), rv: { c: 0, s: 0 }, votes: {}, awards: null,
     };
     return { code, pid: id };
   },
@@ -115,18 +186,19 @@ const handlers = {
     if (!ALLOW_MULTI && ex) throw [409, 'device_joined'];
     let name = String(b.name || '').trim().slice(0, 20) || 'Player', n = name, i = 2;
     while (r.players.some(p => p.name === n)) n = name + ' ' + i++;
-    const id = rid(); r.players.push({ id, name: n }); ids.forEach(d => r.devices.set(d, id)); r.last = Date.now(); broadcast(r);
+    const id = rid(); r.players.push({ id, uid: rid().slice(0, 8), name: n }); ids.forEach(d => r.devices.set(d, id)); r.last = Date.now(); broadcast(r);
     return { code: r.code, pid: id };
   },
   start(b, room, pid) {
     if (room.players[0].id !== pid) throw [403, 'host_only'];
     if (room.phase !== 'lobby') throw [400, 'in_game'];
     const N = room.players.length; if (N < 2) throw [400, 'need_two'];
-    room.rounds = clamp(b.rounds, 1, N, Math.min(N, 5));
+    room.rounds = clamp(b.rounds, 1, MAX_ROUNDS, Math.min(N, 5));
     room.drawSeconds = clamp(b.drawSeconds, 10, 600, 60);
     room.writeSeconds = clamp(b.writeSeconds, 10, 600, 30);
     const words = shuffle(Array.from({ length: WORD_COUNT }, (_, i) => i));
     room.chains = room.players.map((p, i) => ({ owner: p.name, word: words[i % words.length], entries: [] }));
+    room.votes = {}; room.awards = null;
     room.phase = 'play'; room.round = 1; startRound(room); return {};
   },
   submit(b, room, pid) {
@@ -152,12 +224,38 @@ const handlers = {
     }
     room.rv = { c, s }; broadcast(room); return {};
   },
-  reset(b, room, pid) {
+  // Ведучий може завершити гру в будь-який момент: усі повертаються в лобі цієї ж кімнати.
+  end(b, room, pid) { if (room.players[0].id !== pid) throw [403, 'host_only']; toLobby(room); return {}; },
+  reset(b, room, pid) { return handlers.end(b, room, pid); },
+  // Видалення гравця з кімнати (лише в лобі, не можна видалити ведучого).
+  kick(b, room, pid) {
     if (room.players[0].id !== pid) throw [403, 'host_only'];
-    room.phase = 'lobby'; room.round = 0; room.chains = []; room.rv = { c: 0, s: 0 }; room.sub = {};
-    clearTimeout(room.timer);
-    for (const c of room.clients) c.sentChains = false;
+    if (room.phase !== 'lobby') throw [400, 'in_game'];
+    const i = room.players.findIndex(p => p.uid === b.uid);
+    if (i <= 0) throw [400, 'bad_request'];
+    const gone = room.players.splice(i, 1)[0];
+    for (const [d, id] of [...room.devices]) if (id === gone.id) room.devices.delete(d);
+    dropClients(room, c => c.pid === gone.id); broadcast(room); return {};
+  },
+  // Закрити кімнату для всіх (ведучий створює нову).
+  close(b, room, pid) {
+    if (room.players[0].id !== pid) throw [403, 'host_only'];
+    clearTimeout(room.timer); dropClients(room, () => true); delete rooms[room.code]; return {};
+  },
+  // Голос учасника за поточний елемент: один голос на елемент, повторний клік по тій же номінації знімає голос.
+  vote(b, room, pid) {
+    const cur = curItem(room); if (!cur || cur.key !== b.key) throw [409, 'stale'];
+    const me = room.players.find(p => p.id === pid);
+    if (cur.by === me.name) throw [403, 'own_item'];
+    const nom = +b.nom, vs = room.votes[cur.key] || (room.votes[cur.key] = {});
+    if (!NOMS[cur.kind].includes(nom)) throw [400, 'bad_request'];
+    if (vs[pid] === nom) delete vs[pid]; else vs[pid] = nom;
     broadcast(room); return {};
+  },
+  awards(b, room, pid) {
+    if (room.players[0].id !== pid) throw [403, 'host_only'];
+    if (room.phase !== 'reveal') return {};
+    room.awards = computeAwards(room); room.phase = 'awards'; saveStats(room); broadcast(room); return {};
   },
 };
 
@@ -191,8 +289,7 @@ http.createServer(async (req, res) => {
       const room = rooms[(u.searchParams.get('code') || '').toUpperCase()], pid = u.searchParams.get('pid');
       if (!room || !room.players.some(p => p.id === pid)) return send(res, 404, { error: 'room_not_found' });
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
-      const c = { pid, res, sentChains: room.phase === 'reveal' }; room.clients.add(c);
-      res.write('data: ' + JSON.stringify(view(room, pid, room.phase === 'reveal')) + '\n\n');
+      const c = { pid, res, sentChains: false }; room.clients.add(c); push(room, c);
       const hb = setInterval(() => res.write(': hb\n\n'), 15000);
       req.on('close', () => { clearInterval(hb); room.clients.delete(c); });
       return;

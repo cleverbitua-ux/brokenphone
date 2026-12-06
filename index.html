@@ -94,6 +94,14 @@ button.chip.on{background:#c62828;color:#fff}
 .fin{text-align:center;font-size:20px;font-weight:800;color:#2e7d32;margin:10px 0}
 label.chk{display:flex;gap:8px;align-items:center;font-size:14px;color:#3a2a10;margin-top:8px}
 label.chk input{width:auto;margin:0}
+button.nom{display:flex;gap:10px;width:100%;text-align:left;background:#fff6cf;color:#3a2a10;box-shadow:0 2px 0 #c9b985;margin:6px 0;align-items:center;border:2px solid #e6d27a}
+button.nom.on{background:#2e7d32;color:#fff;border-color:#1b4d1f}
+.nom .ne{font-size:30px;flex:none}.nom small{display:block;font-weight:400;opacity:.85;font-size:12px;margin-top:2px}
+button.kick{padding:0;width:20px;height:20px;line-height:20px;margin-left:6px;background:#c62828;font-size:12px;border-radius:50%;box-shadow:none}
+button.danger{background:#efe6cf;color:#b71c1c;box-shadow:0 2px 0 #c9b985}
+.atitle{font-size:19px;font-weight:800;color:#c62828}.wins{font-size:22px;font-weight:800;color:#2e7d32;margin:6px 0}
+details{margin-top:8px}summary{cursor:pointer;color:#2e7d32;font-weight:700}
+.rk{display:flex;justify-content:space-between;gap:8px;padding:3px 0;border-bottom:1px dotted #d9c98f;font-size:14px}
 @media(prefers-reduced-motion:reduce){.lights i,.tree circle{animation:none}}
 </style>
 </head>
@@ -125,7 +133,7 @@ const T = {
     invited: 'Тебе запросили до кімнати', otherRoom: 'Інша кімната? Створити гру або ввести інший код',
     lobby: 'Лобі', roomCode: 'Код кімнати', scanQr: 'Скануй QR-код, щоб приєднатися', copyLink: 'Скопіювати посилання', copied: 'Скопійовано!',
     players: 'Гравці', waitHost: 'Чекаємо, поки ведучий почне гру…',
-    roundsLbl: 'Кількість раундів (1–{N}; краще непарне, щоб закінчити малюнком)', drawSec: 'Секунд на малювання', writeSec: 'Секунд на опис', start: 'Почати гру',
+    roundsLbl: 'Кількість раундів (1–20). Можна більше, ніж гравців — ланцюжки повертатимуться до тих, хто вже грав. Непарне число закінчується малюнком', drawSec: 'Секунд на малювання', writeSec: 'Секунд на опис', start: 'Почати гру',
     round: 'Раунд {r}/{n}', drawTask: 'Намалюй:', describeTask: 'Опиши словами, що зображено:', empty: '(порожньо)',
     noDrawPrev: '(попередній гравець не встиг намалювати)', descPh: 'Опиши картинку…', done: 'Готово', waitOthers: '✅ Готово! Чекаємо на інших…',
     thin: 'Тонко', mid: 'Середньо', thick: 'Товсто',
@@ -138,6 +146,18 @@ const T = {
     e_room_not_found: 'Кімнату не знайдено', e_game_started: 'Гра вже почалася', e_host_only: 'Лише ведучий', e_need_two: 'Потрібно щонайменше 2 гравці',
     e_in_game: 'Вже йде гра', e_device_joined: 'З цього пристрою вже приєдналися до цієї гри', e_bad_request: 'Некоректний запит', e_net: 'Немає зв’язку із сервером', e_generic: 'Помилка',
     connecting: 'З’єднання із сервером…', cancel: 'Скасувати',
+    kickConfirm: 'Видалити гравця {n} з кімнати?', kickTitle: 'Видалити гравця', roomGone: 'Кімнату закрито, або вас видалено з неї',
+    endGame: 'Завершити гру', endConfirm: 'Завершити гру зараз? Прогрес буде втрачено, усі повернуться в лобі.',
+    newRoom: 'Нова кімната', newRoomConfirm: 'Закрити цю кімнату для всіх і створити нову?', e_own_item: 'За свою роботу голосувати не можна', e_stale: 'Ведучий уже перейшов далі',
+    watchScreen: 'Дивись на екран ведучого', noVoteNow: 'Зараз голосувати нема за що — чекаємо на наступний малюнок чи опис.',
+    voteFor: 'Голосуй за цей {k}', kindPic: 'малюнок', kindTxt: 'опис', ownItem: 'Це твоя робота — за себе голосувати не можна 😉', myVote: 'Мій голос', voters: 'Проголосувало {v} з {e}',
+    showResults: 'Підбити підсумки 🏆', winners: 'Переможці', nobody: 'Ніхто не отримав голосів', votesN: '{n} гол.', stats: 'Статистика голосів', totalVotes: 'Усього голосів: {n}', waitHostNext: 'Чекаємо на рішення ведучого…', bestWork: 'Найкраща робота',
+    n1: 'Олень року', d1: 'за гравця, який найсмішніше перекрутив початкову фразу',
+    n2: 'Святковий Ван Гог', d2: 'за шедевр, який не соромно повісити на ялинку',
+    n3: 'Майстер мандаринового абстракціонізму', d3: 'за малюнок із трьох ліній, який ніхто не зрозумів',
+    n4: 'Дух Різдва', d4: 'за ланцюжок, який пройшов багато людей і зберіг початковий сенс',
+    n5: 'Зламаний телефон', d5: 'за момент, де сюжет звернув не туди',
+    n6: 'Пікассо на мінімалках', d6: 'за найдетальніший малюнок за відведений час',
     musicOn: 'Увімкнути різдвяну музику', musicOff: 'Вимкнути музику'
   },
   en: {
@@ -152,7 +172,7 @@ const T = {
     invited: 'You are invited to room', otherRoom: 'Another room? Create a game or enter a different code',
     lobby: 'Lobby', roomCode: 'Room code', scanQr: 'Scan the QR code to join', copyLink: 'Copy link', copied: 'Copied!',
     players: 'Players', waitHost: 'Waiting for the host to start the game…',
-    roundsLbl: 'Number of rounds (1–{N}; odd is best so the chain ends with a drawing)', drawSec: 'Seconds to draw', writeSec: 'Seconds to describe', start: 'Start game',
+    roundsLbl: 'Number of rounds (1–20). It can exceed the number of players — chains will return to people who already played. An odd number ends with a drawing', drawSec: 'Seconds to draw', writeSec: 'Seconds to describe', start: 'Start game',
     round: 'Round {r}/{n}', drawTask: 'Draw:', describeTask: 'Describe in words what is shown:', empty: '(empty)',
     noDrawPrev: '(the previous player ran out of time)', descPh: 'Describe the picture…', done: 'Done', waitOthers: '✅ Done! Waiting for the others…',
     thin: 'Thin', mid: 'Medium', thick: 'Thick',
@@ -165,12 +185,25 @@ const T = {
     e_room_not_found: 'Room not found', e_game_started: 'The game has already started', e_host_only: 'Host only', e_need_two: 'At least 2 players are needed',
     e_in_game: 'A game is already running', e_device_joined: 'This device has already joined this game', e_bad_request: 'Invalid request', e_net: 'Cannot reach the server', e_generic: 'Error',
     connecting: 'Connecting to the server…', cancel: 'Cancel',
+    kickConfirm: 'Remove player {n} from the room?', kickTitle: 'Remove player', roomGone: 'The room was closed, or you were removed from it',
+    endGame: 'End game', endConfirm: 'End the game now? Progress will be lost and everyone returns to the lobby.',
+    newRoom: 'New room', newRoomConfirm: 'Close this room for everyone and create a new one?', e_own_item: 'You cannot vote for your own work', e_stale: 'The host has moved on',
+    watchScreen: 'Look at the host’s screen', noVoteNow: 'Nothing to vote on right now — wait for the next picture or description.',
+    voteFor: 'Vote for this {k}', kindPic: 'picture', kindTxt: 'description', ownItem: 'This is your work — you can’t vote for yourself 😉', myVote: 'My vote', voters: 'Voted: {v} of {e}',
+    showResults: 'Show the winners 🏆', winners: 'Winners', nobody: 'Nobody got any votes', votesN: '{n} vote(s)', stats: 'Vote statistics', totalVotes: 'Total votes: {n}', waitHostNext: 'Waiting for the host…', bestWork: 'Best work',
+    n1: 'Reindeer of the Year', d1: 'for the player who twisted the original phrase the funniest',
+    n2: 'Festive Van Gogh', d2: 'for a masterpiece worth hanging on the tree',
+    n3: 'Master of Tangerine Abstractionism', d3: 'for a three-line drawing nobody understood',
+    n4: 'Spirit of Christmas', d4: 'for the chain that passed through many people and kept the original meaning',
+    n5: 'Broken Phone', d5: 'for the moment the story took a wrong turn',
+    n6: 'Picasso on a Budget', d6: 'for the most detailed drawing in the time given',
     musicOn: 'Turn Christmas music on', musicOff: 'Turn music off'
   }
 };
 let lang = localStorage.getItem('lang') || ((navigator.language || '').toLowerCase().startsWith('en') ? 'en' : 'uk');
 if (!T[lang]) lang = 'uk';
 const t = (k, v) => { let s = T[lang][k] ?? T.uk[k] ?? k; if (v) for (const x in v) s = s.split('{' + x + '}').join(v[x]); return s; };
+const NOM_E = { 1: '🦌', 2: '🖼️', 3: '🍊', 4: '🎄', 5: '📞', 6: '🖍️' };
 const wordOf = i => (WORDS[lang][i] ?? WORDS.uk[i] ?? '');
 
 /* ====================== Стан і утиліти ====================== */
@@ -196,10 +229,12 @@ async function api(p, b) {
   return j;
 }
 let poll = null, lastMsg = 0;
-function leave() { if (es) es.close(); es = null; clearInterval(poll); poll = null; me = null; localStorage.removeItem('bp'); S = null; viewKey = ''; chains = null; home(); }
+let homeNotice = '';
+function leave(msg) { if (es) es.close(); es = null; clearInterval(poll); poll = null; me = null; localStorage.removeItem('bp'); S = null; viewKey = ''; chains = null; homeNotice = msg || ''; home(); }
 function apply(d) {
   lastMsg = Date.now();
-  if (d.phase === 'reveal') { if (d.chains) chains = d.chains; d.chains = chains; } else chains = null;
+  if (d.gone) return leave(t('roomGone'));
+  if (d.phase === 'reveal' || d.phase === 'awards') { if (d.chains) chains = d.chains; d.chains = chains; } else chains = null;
   S = d; offset = S.now - Date.now(); render();
 }
 // Основний канал — SSE. Корпоративні проксі часто буферизують потік, тому паралельно діє запасне опитування:
@@ -209,12 +244,12 @@ function connect() {
   const q = 'code=' + me.code + '&pid=' + me.pid, started = Date.now();
   es = new EventSource('/api/events?' + q);
   es.onmessage = e => apply(JSON.parse(e.data));
-  es.onerror = () => { if (es && es.readyState === 2) fetch('/api/state?' + q).then(r => { if (r.status === 404) leave(); }).catch(() => { }); };
+  es.onerror = () => { if (es && es.readyState === 2) fetch('/api/state?' + q).then(r => { if (r.status === 404) leave(t('roomGone')); }).catch(() => { }); };
   poll = setInterval(async () => {
     if (!me || Date.now() - Math.max(lastMsg, started) < 3000) return;
     try {
       const r = await fetch('/api/state?' + q + (chains ? '' : '&wc=1'));
-      if (r.status === 404) return leave();
+      if (r.status === 404) return leave(t('roomGone'));
       if (r.ok) apply(await r.json());
     } catch (e) { }
   }, 1500);
@@ -267,8 +302,10 @@ function render() {
     else updatePlayers();
     return;
   }
-  const key = S.phase === 'lobby' ? 'lobby:' + S.players.length : 'reveal:' + S.rv.c + ':' + S.rv.s;
-  if (key !== viewKey) { viewKey = key; if (S.phase === 'lobby') lobby(); else reveal(true); }
+  const key = S.phase === 'lobby' ? 'lobby:' + S.players.map(p => p.uid).join()
+    : S.phase === 'awards' ? 'awards:' + JSON.stringify(S.awards)
+    : 'reveal:' + S.rv.c + ':' + S.rv.s + ':' + JSON.stringify(S.cur || 0) + (S.host ? 'h' : 'p');
+  if (key !== viewKey) { viewKey = key; if (S.phase === 'lobby') lobby(); else if (S.phase === 'awards') awardsView(); else reveal(true); }
 }
 
 function home() {
@@ -281,6 +318,7 @@ function home() {
     : `<div class="card">${nick}<button id="cr" style="width:100%">${t('createGame')}</button></div>
        <div class="card"><label class="lbl">${t('joinByCode')}</label><input id="cd" maxlength="4" placeholder="${esc(t('codePh'))}" value="${esc(draft.cd)}" style="text-transform:uppercase">
        <button id="jn" class="grn" style="width:100%">${t('join')}</button></div>`) + '<div class="err" id="er"></div>';
+  if (homeNotice) { document.getElementById('er').textContent = homeNotice; homeNotice = ''; }
   const go = async (p, extra) => {
     const nickv = document.getElementById('nm').value.trim();
     if (!nickv) return document.getElementById('er').textContent = t('enterNick');
@@ -296,6 +334,9 @@ function home() {
   if (oth) oth.onclick = () => { invite = ''; history.replaceState(null, '', location.pathname); home(); };
 }
 
+function lobbyChips() {
+  return S.players.map((p, i) => `<span class="pl">${esc(p.name)}${S.host && i > 0 ? `<button class="kick" data-a="kick" data-u="${p.uid}" title="${esc(t('kickTitle'))}" aria-label="${esc(t('kickTitle'))}">✕</button>` : ''}</span>`).join('');
+}
 function chips() { return S.players.map(p => `<span class="pl ${p.done ? 'done' : ''}">${esc(p.name)}${p.done ? ' ✓' : ''}</span>`).join(''); }
 function updatePlayers() { const e = document.getElementById('pls'); if (e) e.innerHTML = chips(); }
 function qrSvg(text) {
@@ -312,17 +353,18 @@ function lobby() {
   sayList = [];
   const N = S.players.length, link = location.origin + '/?c=' + S.code;
   const prev = { rd: val('rd'), ds: val('ds'), ws: val('ws') };
-  const rdv = rdTouched && prev.rd !== null ? prev.rd : Math.min(S.settings.rounds, N);
+  const rdv = rdTouched && prev.rd !== null ? prev.rd : Math.min(N, 5);
   app.innerHTML = `<h1>🎄 ${t('lobby')}</h1><div class="card"><div class="lbl" style="text-align:center">${t('roomCode')}</div><div class="code">${S.code}</div>
   <div class="lbl" style="text-align:center">${t('scanQr')}</div><div class="qr">${qrSvg(link)}</div>
   <div class="lbl" style="text-align:center;word-break:break-all">${esc(link)}</div>
   <div style="text-align:center;margin-top:8px"><button class="sec" id="cp">${t('copyLink')}</button></div></div>
-  <div class="card"><b>${t('players')} (${N}):</b><div>${chips()}</div></div>
+  <div class="card"><b>${t('players')} (${N}):</b><div>${lobbyChips()}</div></div>
   ${S.host ? `<div class="card"><label class="lbl">${t('roundsLbl', { N })}</label>
-  <input id="rd" type="number" min="1" max="${N}" value="${esc(rdv)}">
+  <input id="rd" type="number" min="1" max="20" value="${esc(rdv)}">
   <label class="lbl">${t('drawSec')}</label><input id="ds" type="number" min="10" max="600" value="${esc(prev.ds ?? S.settings.drawSeconds)}">
   <label class="lbl">${t('writeSec')}</label><input id="ws" type="number" min="10" max="600" value="${esc(prev.ws ?? S.settings.writeSeconds)}">
-  <button id="st" style="width:100%" ${N < 2 ? 'disabled' : ''}>🎁 ${t('start')}</button><div class="err" id="er"></div></div>` : `<div class="card">${t('waitHost')}</div>`}`;
+  <button id="st" style="width:100%" ${N < 2 ? 'disabled' : ''}>🎁 ${t('start')}</button><div class="err" id="er"></div>
+  <div style="text-align:center;margin-top:8px"><a class="lnk" data-a="newroom">${t('newRoom')}</a></div></div>` : `<div class="card">${t('waitHost')}</div>`}`;
   document.getElementById('cp').onclick = async e => {
     const b = e.target; try { await copyText(link); b.textContent = t('copied'); setTimeout(() => b.textContent = t('copyLink'), 1500); } catch (_) { }
   };
@@ -339,7 +381,7 @@ function play() {
   const draw = S.type === 'draw';
   if (S.submitted) {
     app.innerHTML = `<div class="top"><span>${t('round', { r: S.round, n: S.settings.rounds })}</span><span id="timer"></span></div>
-    <div class="card" id="wait"><div class="task" style="color:#2e7d32;text-shadow:none">${t('waitOthers')}</div><div id="pls">${chips()}</div></div>`;
+    <div class="card" id="wait"><div class="task" style="color:#2e7d32;text-shadow:none">${t('waitOthers')}</div><div id="pls">${chips()}</div></div>` + endBtn();
     return;
   }
   let task = '', pic = '';
@@ -353,10 +395,11 @@ function play() {
   app.innerHTML = `<div class="top"><span>${t('round', { r: S.round, n: S.settings.rounds })}</span><span id="timer"></span></div>
   <div class="task">${task}</div>
   ${draw ? `<canvas id="cv" width="640" height="480"></canvas><div class="tools" id="tl"></div>` : pic + `<textarea id="tx" rows="3" maxlength="200" placeholder="${esc(t('descPh'))}"></textarea>`}
-  <button id="ok" style="width:100%">${t('done')}</button><div id="pls" style="margin-top:10px">${chips()}</div>`;
+  <button id="ok" style="width:100%">${t('done')}</button><div id="pls" style="margin-top:10px">${chips()}</div>` + endBtn();
   if (draw) initCanvas();
   document.getElementById('ok').onclick = submit;
 }
+function endBtn() { return S.host ? `<button class="danger" data-a="end" style="width:100%;margin-top:12px">⏹ ${t('endGame')}</button>` : ''; }
 function initCanvas() {
   const c = document.getElementById('cv'), x = c.getContext('2d');
   x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.lineCap = x.lineJoin = 'round';
@@ -394,18 +437,29 @@ setInterval(() => {
   if (left === 0 && !S.submitted) submit();
 }, 250);
 
-/* ---- Результати: ведучий по кроках відкриває ланцюжки; початок і кінець порівнюються ---- */
+/* ---- Результати: зміст бачить лише ведучий (демонструє екран), учасники голосують зі своїх пристроїв ---- */
+let lastSpoken = '', voteOpen = false;
 function entryBody(e) {
   if (e.type === 'draw') return e.content ? `<img class="pic" src="${e.content}">` : `<div class="txt">${esc(t('noTime'))}</div>`;
   return e.content ? `<div class="txt"><span>${esc(e.content)}</span>${sayBtn(e.content)}</div>` : `<div class="txt">${esc(t('nothing'))}</div>`;
 }
+function voteCard() {
+  const cu = S.cur, ids = cu.kind === 'draw' ? [2, 3, 5, 6] : [1, 4, 5];
+  if (cu.own) return `<div class="card">${t('ownItem')}</div>`;
+  const btns = ids.map(n => `<button class="nom ${cu.mine === n ? 'on' : ''}" data-a="vote" data-n="${n}"><span class="ne">${NOM_E[n]}</span><span><b>${t('n' + n)}</b><small>${t('d' + n)}</small></span></button>`).join('');
+  const head = `<b>🗳 ${t('voteFor', { k: t(cu.kind === 'draw' ? 'kindPic' : 'kindTxt') })}</b>`;
+  return S.host
+    ? `<div class="card"><details id="vp" ${voteOpen ? 'open' : ''}><summary>${t('myVote')}</summary>${head}${btns}</details></div>`
+    : `<div class="card">${head}${btns}</div>`;
+}
 function reveal(fromServer) {
   sayList = [];
+  if (!S.host) return revealPlayer();
   const N = S.chains.length, { c, s } = S.rv, ch = S.chains[c], E = ch.entries.length;
   const stage = viewAll ? E + 1 : s, word = wordOf(ch.word);
   const people = ch.entries.map(e => `<span>${e.type === 'draw' ? '🎨' : '✏️'} ${esc(e.by)}</span>`).join(' → ');
   let h = `<h1>🎁 ${t('results')}</h1><div class="nav">` +
-    S.chains.map((_, i) => `<button class="chip ${i === c ? 'on' : ''}" data-a="goto" data-i="${i}" ${S.host ? '' : 'disabled'}>${i + 1}</button>`).join('') + '</div>';
+    S.chains.map((_, i) => `<button class="chip ${i === c ? 'on' : ''}" data-a="goto" data-i="${i}">${i + 1}</button>`).join('') + '</div>';
   h += `<div class="card"><b>🎄 ${t('chainN', { n: c + 1, total: N })}</b>
     <div class="who"><div class="lbl">${t('participants')}:</div>${people}</div>
     <div class="entry"><small>🎯 ${t('startWord')}:</small><div class="txt big"><span>${esc(word)}</span>${sayBtn(word)}</div></div>`;
@@ -420,17 +474,44 @@ function reveal(fromServer) {
       <div class="cbox"><div class="lbl">🏁 ${t('compEnd')} — ${last.type === 'draw' ? '🎨' : '✏️'} ${esc(last.by)}</div>${entryBody(last)}</div></div>`;
   }
   h += '</div>';
+  if (S.cur && S.cur.eligible !== undefined) h += `<div class="top" style="justify-content:center;font-size:15px">🗳 ${t('voters', { v: S.cur.voted, e: S.cur.eligible })}</div>`;
   const atEnd = c === N - 1 && s === E + 1;
-  if (S.host) {
-    h += `<div class="row"><button class="sec" data-a="prev" ${c === 0 && s === 0 ? 'disabled' : ''}>${t('prev')}</button><button data-a="next" ${atEnd ? 'disabled' : ''}>${t('next')}</button></div>`;
-  } else h += `<div class="top" style="justify-content:center;font-size:14px">${t('hostControls')}</div>`;
+  h += `<div class="row" style="margin-top:8px"><button class="sec" data-a="prev" ${c === 0 && s === 0 ? 'disabled' : ''}>${t('prev')}</button><button data-a="next" ${atEnd ? 'disabled' : ''}>${t('next')}</button></div>`;
+  if (S.cur) h += voteCard();
   h += `<div class="card" style="margin-top:12px"><button class="sec" data-a="all" style="width:100%">${viewAll ? t('stepByStep') : t('showAll')}</button>
     <label class="chk"><input type="checkbox" id="ar" ${autoRead ? 'checked' : ''}>${t('autoRead')}</label></div>`;
-  if (atEnd) h += `<div class="fin">${t('finish')}</div>` + (S.host ? `<button class="grn" data-a="new" style="width:100%">${t('newGame')}</button>` : '');
+  if (atEnd) h += `<button class="grn" data-a="awards" style="width:100%;margin-top:8px">${t('showResults')}</button>`;
+  h += `<button class="danger" data-a="end" style="width:100%;margin-top:12px">⏹ ${t('endGame')}</button>`;
   app.innerHTML = h;
+  const vp = document.getElementById('vp'); if (vp) vp.ontoggle = () => voteOpen = vp.open;
   document.getElementById('ar').onchange = e => { autoRead = e.target.checked; localStorage.setItem('autoread', autoRead ? '1' : '0'); if (!autoRead && 'speechSynthesis' in window) speechSynthesis.cancel(); };
-  // автоозвучення нового опису, який щойно відкрив ведучий
-  if (fromServer && autoRead && !viewAll && s >= 1 && s <= E) { const e = ch.entries[s - 1]; if (e.type === 'write' && e.content) speak(e.content); }
+  // автоозвучення нового опису — лише коли ведучий відкрив новий крок (а не при оновленні голосів)
+  const sk = c + ':' + s;
+  if (fromServer && autoRead && !viewAll && s >= 1 && s <= E && sk !== lastSpoken) { lastSpoken = sk; const e = ch.entries[s - 1]; if (e.type === 'write' && e.content) speak(e.content); }
+}
+function revealPlayer() {
+  const { c } = S.rv;
+  app.innerHTML = `<h1>🎁 ${t('results')}</h1><div class="card"><div class="task" style="color:#2e7d32;text-shadow:none">📺 ${t('watchScreen')}</div>
+    <div class="lbl" style="text-align:center">${t('chainN', { n: c + 1, total: S.players.length })}</div></div>` +
+    (S.cur ? voteCard() : `<div class="card lbl">${t('noVoteNow')}</div>`);
+}
+function awardsView() {
+  sayList = [];
+  let h = `<h1>🏆 ${t('winners')}</h1>`;
+  for (const a of S.awards || []) {
+    let prev = '';
+    if (S.host && a.top && chains) {
+      const ch = chains[a.top.c];
+      if (a.nom === 4) { const last = ch.entries[ch.entries.length - 1]; prev = `<div class="cmp"><div class="cbox"><div class="lbl">🎯 ${t('compStart')}</div><div class="txt big"><span>${esc(wordOf(ch.word))}</span></div></div><div class="cbox"><div class="lbl">🏁 ${t('compEnd')}</div>${entryBody(last)}</div></div>`; }
+      else prev = `<div class="entry"><small>${t('bestWork')}:</small>${entryBody(ch.entries[a.top.i])}</div>`;
+    }
+    h += `<div class="card"><div class="atitle">${NOM_E[a.nom]} ${t('n' + a.nom)}</div><div class="lbl">${t('d' + a.nom)}</div>` +
+      (a.winners.length ? `<div class="wins">🏆 ${a.winners.map(esc).join(', ')}</div><div class="lbl">${t('votesN', { n: a.votes })}</div>` : `<div class="lbl" style="margin-top:6px">${t('nobody')}</div>`) +
+      prev + (a.ranking.length ? `<details><summary>${t('stats')} · ${t('totalVotes', { n: a.total })}</summary>${a.ranking.map(r => `<div class="rk"><span>${esc(r.name)}</span><b>${r.votes}</b></div>`).join('')}</details>` : '') + '</div>';
+  }
+  h += S.host ? `<button class="grn" data-a="end" style="width:100%">${t('newGame')}</button><button class="sec" data-a="newroom" style="width:100%;margin-top:8px">${t('newRoom')}</button>`
+    : `<div class="top" style="justify-content:center;font-size:14px">${t('waitHostNext')}</div>`;
+  app.innerHTML = h + `<div class="fin">${t('finish')}</div>`;
 }
 app.addEventListener('click', async e => {
   const b = e.target.closest('[data-a]'); if (!b || b.disabled) return;
@@ -439,10 +520,19 @@ app.addEventListener('click', async e => {
     if (a === 'next') await api('rv', { dir: 1 });
     else if (a === 'prev') await api('rv', { dir: -1 });
     else if (a === 'goto') await api('rv', { to: +b.dataset.i });
-    else if (a === 'new') await api('reset');
+    else if (a === 'awards') await api('awards');
+    else if (a === 'end') { if (S.phase === 'awards' || confirm(t('endConfirm'))) await api('end'); }
+    else if (a === 'newroom') { if (confirm(t('newRoomConfirm'))) { await api('close'); leave(); } }
+    else if (a === 'kick') { const n = (S.players.find(p => p.uid === b.dataset.u) || {}).name || ''; if (confirm(t('kickConfirm', { n }))) await api('kick', { uid: b.dataset.u }); }
+    else if (a === 'vote' && S.cur) {
+      const n = +b.dataset.n, key = S.cur.key;
+      const prev = S.cur.mine; S.cur.mine = prev === n ? 0 : n; viewKey = ''; render(); // одразу показуємо вибір
+      try { await api('vote', { key, nom: n }); }
+      catch (er) { if (S.cur && S.cur.key === key) { S.cur.mine = prev; viewKey = ''; render(); } throw er; }
+    }
     else if (a === 'all') { viewAll = !viewAll; reveal(false); }
     else if (a === 'say') speak(sayList[+b.dataset.i]);
-  } catch (_) { }
+  } catch (err) { if (a === 'vote' && err.message !== 'stale') alert(errText(err)); }
 });
 
 /* ====================== Різдвяний настрій: гірлянда і сніг ====================== */
