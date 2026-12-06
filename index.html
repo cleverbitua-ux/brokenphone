@@ -137,6 +137,7 @@ const T = {
     finish: 'Це все! Веселого Різдва! 🎄', newGame: 'Нова гра в цій кімнаті',
     e_room_not_found: 'Кімнату не знайдено', e_game_started: 'Гра вже почалася', e_host_only: 'Лише ведучий', e_need_two: 'Потрібно щонайменше 2 гравці',
     e_in_game: 'Вже йде гра', e_device_joined: 'З цього пристрою вже приєдналися до цієї гри', e_bad_request: 'Некоректний запит', e_net: 'Немає зв’язку із сервером', e_generic: 'Помилка',
+    connecting: 'З’єднання із сервером…', cancel: 'Скасувати',
     musicOn: 'Увімкнути різдвяну музику', musicOff: 'Вимкнути музику'
   },
   en: {
@@ -163,6 +164,7 @@ const T = {
     finish: 'That’s all! Merry Christmas! 🎄', newGame: 'New game in this room',
     e_room_not_found: 'Room not found', e_game_started: 'The game has already started', e_host_only: 'Host only', e_need_two: 'At least 2 players are needed',
     e_in_game: 'A game is already running', e_device_joined: 'This device has already joined this game', e_bad_request: 'Invalid request', e_net: 'Cannot reach the server', e_generic: 'Error',
+    connecting: 'Connecting to the server…', cancel: 'Cancel',
     musicOn: 'Turn Christmas music on', musicOff: 'Turn music off'
   }
 };
@@ -193,15 +195,30 @@ async function api(p, b) {
   if (!r.ok) throw new Error(j.error || 'generic');
   return j;
 }
+let poll = null, lastMsg = 0;
+function leave() { if (es) es.close(); es = null; clearInterval(poll); poll = null; me = null; localStorage.removeItem('bp'); S = null; viewKey = ''; chains = null; home(); }
+function apply(d) {
+  lastMsg = Date.now();
+  if (d.phase === 'reveal') { if (d.chains) chains = d.chains; d.chains = chains; } else chains = null;
+  S = d; offset = S.now - Date.now(); render();
+}
+// Основний канал — SSE. Корпоративні проксі часто буферизують потік, тому паралельно діє запасне опитування:
+// якщо протягом 3 с нічого не прийшло по SSE, раз на 1.5 с запитуємо стан звичайним GET.
 function connect() {
-  if (es) es.close();
-  es = new EventSource('/api/events?code=' + me.code + '&pid=' + me.pid);
-  es.onmessage = e => {
-    const d = JSON.parse(e.data);
-    if (d.phase === 'reveal') { if (d.chains) chains = d.chains; d.chains = chains; } else chains = null;
-    S = d; offset = S.now - Date.now(); render();
-  };
-  es.onerror = () => { if (es.readyState === 2) { me = null; localStorage.removeItem('bp'); S = null; viewKey = ''; render(); } };
+  if (es) es.close(); clearInterval(poll); lastMsg = 0; viewKey = ''; S = null; chains = null;
+  const q = 'code=' + me.code + '&pid=' + me.pid, started = Date.now();
+  es = new EventSource('/api/events?' + q);
+  es.onmessage = e => apply(JSON.parse(e.data));
+  es.onerror = () => { if (es && es.readyState === 2) fetch('/api/state?' + q).then(r => { if (r.status === 404) leave(); }).catch(() => { }); };
+  poll = setInterval(async () => {
+    if (!me || Date.now() - Math.max(lastMsg, started) < 3000) return;
+    try {
+      const r = await fetch('/api/state?' + q + (chains ? '' : '&wc=1'));
+      if (r.status === 404) return leave();
+      if (r.ok) apply(await r.json());
+    } catch (e) { }
+  }, 1500);
+  render();
 }
 
 /* ====================== Мова ====================== */
@@ -241,8 +258,9 @@ const TREE = `<svg viewBox="0 0 120 140" class="tree" aria-hidden="true"><polygo
 <polygon points="60,24 92,70 28,70" fill="#2e7d32"/><polygon points="60,48 100,100 20,100" fill="#388e3c"/><polygon points="60,74 108,128 12,128" fill="#43a047"/><rect x="53" y="128" width="14" height="10" fill="#6d4c41"/>
 <circle cx="52" cy="62" r="4" fill="#e53935"/><circle cx="70" cy="88" r="4.5" fill="#ffd54f"/><circle cx="44" cy="100" r="4" fill="#4da3ff"/><circle cx="78" cy="114" r="4.5" fill="#e53935"/><circle cx="50" cy="118" r="4" fill="#ffd54f"/><circle cx="66" cy="58" r="3.5" fill="#4da3ff"/></svg>`;
 
+function connecting() { app.innerHTML = `<div class="hero">${TREE}<h1>${t('title')}</h1></div><div class="card"><div class="task" style="color:#2e7d32;text-shadow:none">⏳ ${t('connecting')}</div><div style="text-align:center"><a class="lnk" id="lv">${t('cancel')}</a></div></div>`; document.getElementById('lv').onclick = leave; }
 function render() {
-  if (!S) return home();
+  if (!S) return me ? connecting() : home();
   if (S.phase === 'play') {
     const key = 'play:' + S.round + ':' + S.players.length;
     if (key !== viewKey || (S.submitted && !document.getElementById('wait'))) { viewKey = key; play(); }
@@ -254,7 +272,7 @@ function render() {
 }
 
 function home() {
-  if (es) { es.close(); es = null; }
+  if (es) { es.close(); es = null; } clearInterval(poll);
   const how = `<div class="card how"><h2>🎅 ${t('howTitle')}</h2><ol><li>${t('how1')}</li><li>${t('how2')}</li><li>${t('how3')}</li><li>${t('how4')}</li></ol></div>`;
   const nick = `<label class="lbl">${t('yourNick')}</label><input id="nm" maxlength="20" placeholder="${esc(t('nickPh'))}" value="${esc(draft.nm)}">`;
   app.innerHTML = `<div class="hero">${TREE}<h1>${t('title')}</h1></div>` + how + (invite
@@ -273,7 +291,7 @@ function home() {
   document.getElementById('nm').oninput = e => draft.nm = e.target.value;
   const cd = document.getElementById('cd'); if (cd) cd.oninput = e => draft.cd = e.target.value;
   const cr = document.getElementById('cr'); if (cr) cr.onclick = () => go('create');
-  document.getElementById('jn').onclick = () => go('join', { code: invite || document.getElementById('cd').value.toUpperCase() });
+  document.getElementById('jn').onclick = () => go('join', { rejoin: true, code: invite || document.getElementById('cd').value.toUpperCase() });
   const oth = document.getElementById('oth');
   if (oth) oth.onclick = () => { invite = ''; history.replaceState(null, '', location.pathname); home(); };
 }
@@ -481,7 +499,21 @@ function playSong() {
   for (let r = 0; r < s.rep; r++) { for (const [f, b, d] of s.parsed.notes) bell(songGain, f, t0 + b * spb, d * spb); t0 += s.parsed.total * spb; }
   mTimer = setTimeout(playSong, (t0 - start + 1.6) * 1000);
 }
-function startMusic() {
+// Якщо в папці music/ є аудіофайли — граємо їх по колу; інакше резервний синтезатор.
+let files = null, track = null, fi = 0;
+const filesReady = fetch('/api/music').then(r => r.json()).then(j => { files = j.files || []; fi = Math.floor(Math.random() * files.length); }).catch(() => { files = []; });
+function playFile() {
+  if (!track) { track = new Audio(); track.volume = .5; track.preload = 'auto'; track.onended = () => { fi = (fi + 1) % files.length; playFile(); }; track.onerror = () => { files = []; if (mPlaying) { mPlaying = false; startMusic(); } }; }
+  track.src = '/music/' + encodeURIComponent(files[fi % files.length]);
+  track.play().catch(() => { mPlaying = false; });
+}
+async function startMusic() {
+  if (mPlaying) return; mPlaying = true;
+  await filesReady; if (!mPlaying) return;
+  if (files.length) { playFile(); return; }
+  mPlaying = false; startSynth();
+}
+function startSynth() {
   if (mPlaying) return;
   if (!AC) {
     const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
@@ -491,7 +523,7 @@ function startMusic() {
   mPlaying = true; playSong();
 }
 function stopMusic() {
-  mPlaying = false; clearTimeout(mTimer);
+  mPlaying = false; clearTimeout(mTimer); if (track) track.pause();
   if (songGain) { try { songGain.gain.cancelScheduledValues(0); songGain.gain.setValueAtTime(0, AC.currentTime); } catch (e) { } songGain.disconnect(); songGain = null; }
 }
 function setMusic(on) { musicOn = on; localStorage.setItem('music', on ? 'on' : 'off'); on ? startMusic() : stopMusic(); applyStatic(); }

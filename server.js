@@ -102,18 +102,20 @@ const handlers = {
     rooms[code] = {
       code, phase: 'lobby', players: [{ id, name: String(b.name || '').trim().slice(0, 20) || 'Player' }],
       rounds: 5, drawSeconds: 60, writeSeconds: 30, round: 0, chains: [], sub: {}, clients: new Set(), last: Date.now(),
-      devices: new Set(ids), rv: { c: 0, s: 0 },
+      devices: new Map(ids.map(i => [i, id])), rv: { c: 0, s: 0 },
     };
     return { code, pid: id };
   },
   join(b, room, pid, ids) {
     const r = rooms[String(b.code || '').toUpperCase()];
     if (!r) throw [404, 'room_not_found'];
+    const ex = ids.map(i => r.devices.get(i)).find(Boolean); // гравець, який уже приєднався з цього пристрою
+    if (!ALLOW_MULTI && ex && b.rejoin && r.players.some(p => p.id === ex)) return { code: r.code, pid: ex }; // повернення у свою гру
     if (r.phase !== 'lobby') throw [400, 'game_started'];
-    if (!ALLOW_MULTI && ids.some(i => r.devices.has(i))) throw [409, 'device_joined'];
+    if (!ALLOW_MULTI && ex) throw [409, 'device_joined'];
     let name = String(b.name || '').trim().slice(0, 20) || 'Player', n = name, i = 2;
     while (r.players.some(p => p.name === n)) n = name + ' ' + i++;
-    const id = rid(); r.players.push({ id, name: n }); ids.forEach(d => r.devices.add(d)); r.last = Date.now(); broadcast(r);
+    const id = rid(); r.players.push({ id, name: n }); ids.forEach(d => r.devices.set(d, id)); r.last = Date.now(); broadcast(r);
     return { code: r.code, pid: id };
   },
   start(b, room, pid) {
@@ -159,6 +161,23 @@ const handlers = {
   },
 };
 
+// Фонова музика: поклади свої аудіофайли (mp3/ogg/m4a/wav) у папку music/ поруч із server.js.
+const MUSIC_DIR = path.join(__dirname, 'music');
+const MUSIC_TYPES = { '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.m4a': 'audio/mp4', '.wav': 'audio/wav' };
+function listMusic() { try { return fs.readdirSync(MUSIC_DIR).filter(f => MUSIC_TYPES[path.extname(f).toLowerCase()]).sort(); } catch (e) { return []; } }
+function serveMusic(req, res, name) {
+  const file = path.join(MUSIC_DIR, path.basename(name)), type = MUSIC_TYPES[path.extname(file).toLowerCase()];
+  let st; try { st = fs.statSync(file); } catch (e) { } // Range потрібен Safari/iOS для відтворення аудіо
+  if (!type || !st || !st.isFile()) { res.writeHead(404); return res.end(); }
+  const m = /bytes=(\d*)-(\d*)/.exec(req.headers.range || '');
+  let a = 0, z = st.size - 1, code = 200;
+  if (m) { code = 206; if (m[1]) a = +m[1]; if (m[2]) z = Math.min(+m[2], z); if (!m[1] && m[2]) { a = Math.max(0, st.size - +m[2]); z = st.size - 1; } }
+  if (a > z) { res.writeHead(416, { 'Content-Range': 'bytes */' + st.size }); return res.end(); }
+  const h = { 'Content-Type': type, 'Accept-Ranges': 'bytes', 'Content-Length': z - a + 1, 'Cache-Control': 'public, max-age=3600' };
+  if (code === 206) h['Content-Range'] = 'bytes ' + a + '-' + z + '/' + st.size;
+  res.writeHead(code, h); fs.createReadStream(file, { start: a, end: z }).pipe(res);
+}
+
 const STATIC = {
   '/': ['index.html', 'text/html; charset=utf-8'],
   '/index.html': ['index.html', 'text/html; charset=utf-8'],
@@ -178,6 +197,14 @@ http.createServer(async (req, res) => {
       req.on('close', () => { clearInterval(hb); room.clients.delete(c); });
       return;
     }
+    if (req.method === 'GET' && u.pathname === '/api/state') {
+      const room = rooms[(u.searchParams.get('code') || '').toUpperCase()], pid = u.searchParams.get('pid');
+      if (!room || !room.players.some(p => p.id === pid)) return send(res, 404, { error: 'room_not_found' });
+      return send(res, 200, view(room, pid, u.searchParams.get('wc') === '1'));
+    }
+    if (req.method === 'GET' && u.pathname === '/api/music') return send(res, 200, { files: listMusic() });
+    if (req.method === 'GET' && u.pathname.startsWith('/music/')) return serveMusic(req, res, decodeURIComponent(u.pathname.slice(7)));
+    if (u.pathname === '/favicon.ico') { res.writeHead(204); return res.end(); }
     if (req.method === 'POST' && u.pathname.startsWith('/api/')) {
       const name = u.pathname.slice(5), b = await body(req), h = Object.prototype.hasOwnProperty.call(handlers, name) ? handlers[name] : null;
       if (!h) return send(res, 404, { error: 'bad_request' });
